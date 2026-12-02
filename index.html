@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>競電 KEIDEN — 公営電車競走シミュレーター</title>
+<meta name="description" content="電車で競う公営ギャンブル『競電』。3Dの電車レースに単勝・複勝・電単・電連・枠連・ワイド・3連複・3連単で賭けよう。">
+<meta property="og:title" content="競電 KEIDEN — 公営電車競走シミュレーター">
+<meta property="og:description" content="3Dの電車レースに賭ける！実況付きギャンブルシミュレーション">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🚃</text></svg>">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="c3d"></canvas>
+<div id="app">
+  <header id="topbar">
+    <div class="logo">競電<small>KEIDEN</small></div>
+    <div id="raceInfo" class="race-info"></div>
+    <div class="spacer"></div>
+    <div class="wallet">所持金 <b id="balance">0円</b></div>
+    <button id="btnMute" class="icon-btn" title="実況・効果音のオン/オフ">🔊</button>
+    <button id="btnMenu" class="icon-btn" title="メニュー">☰</button>
+  </header>
+
+  <!-- タイトル -->
+  <section id="scrTitle" class="screen">
+    <div class="title-card">
+      <div class="title-logo">競電</div>
+      <div class="title-sub">KEIDEN ─ 公営電車競走</div>
+      <p class="title-desc">10編成の電車が複線の周回コースで激突！<br>追い抜き駅・渡り線・停車駅を駆使する電車レースに賭けて、所持金を増やそう。</p>
+      <div id="fundBox" class="fund-box"></div>
+      <button id="btnStart" class="btn primary big">レース場へ行く</button>
+      <div class="title-links"><button id="btnHow" class="btn ghost">遊び方</button><button id="btnReset" class="btn ghost">データをリセット</button></div>
+      <p class="note">※ 架空の公営競技をモチーフにしたシミュレーションゲームです。実際のお金は賭けられません。</p>
+    </div>
+  </section>
+
+  <!-- 読み込み -->
+  <section id="scrLoading" class="screen overlay hidden">
+    <div class="loading-card">
+      <div class="spinner"></div>
+      <div id="loadingText">AI購入者が予想中…</div>
+      <div class="bar"><div id="loadingBar"></div></div>
+    </div>
+  </section>
+
+  <!-- パドック（投票） -->
+  <section id="scrPaddock" class="screen hidden">
+    <div class="pd-grid">
+      <div class="panel pd-card">
+        <div class="panel-head"><h2>出走表</h2><span id="pdMeta" class="meta"></span></div>
+        <div class="table-wrap"><table id="raceCard" class="race-card"></table></div>
+        <div class="legend">調子：↑絶好調 ↗好調 →普通 ↘不調 ↓絶不調　適性：◎得意 ○普通 △苦手　AI印：◎本命 ○対抗 ▲単穴 △連下</div>
+      </div>
+      <div class="panel pd-bet">
+        <div class="panel-head"><h2>電券を買う</h2><span class="meta">購入者 <b id="bettorCount">-</b> 人 / 総売上 <b id="poolTotal">-</b></span></div>
+        <div id="betTypes" class="bet-types"></div>
+        <div id="betDesc" class="bet-desc"></div>
+        <div id="markSheet" class="mark-sheet"></div>
+        <div class="amount-row">
+          <label>1点あたり</label>
+          <input id="amount" type="number" min="100" step="100" value="100">
+          <span>円</span>
+          <div class="amount-btns"><button data-add="100">+100</button><button data-add="500">+500</button><button data-add="1000">+1000</button><button data-add="5000">+5000</button><button data-add="0">リセット</button></div>
+        </div>
+        <div id="betPreview" class="bet-preview"></div>
+        <button id="btnBuy" class="btn primary">この内容で購入</button>
+        <div class="slip">
+          <div class="slip-head">購入済みの電券 <span id="slipTotal"></span></div>
+          <div id="slipList" class="slip-list"></div>
+        </div>
+        <button id="btnGo" class="btn go big">発車！（締切）</button>
+      </div>
+      <div class="panel pd-odds">
+        <div class="panel-head"><h2>オッズ</h2><div id="oddsTabs" class="tabs"></div></div>
+        <div id="oddsBoard" class="odds-board"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- レースHUD -->
+  <section id="scrRace" class="screen hidden">
+    <div class="hud-top">
+      <div id="hudTitle" class="hud-title"></div>
+      <div id="hudRemain" class="hud-remain"></div>
+    </div>
+    <div id="rankBoard" class="rank-board"></div>
+    <canvas id="minimap" width="240" height="240"></canvas>
+    <div id="myTickets" class="my-tickets"></div>
+    <div id="subtitle" class="subtitle"></div>
+    <div class="hud-controls">
+      <div id="camBtns" class="cam-btns"></div>
+      <div class="speed-btns"><button data-speed="1">×1</button><button data-speed="2" class="on">×2</button><button data-speed="4">×4</button><button id="btnSkip">結果へ</button></div>
+    </div>
+    <div id="camLabel" class="cam-label"></div>
+    <div id="countdown" class="countdown hidden"></div>
+  </section>
+
+  <!-- 結果 -->
+  <section id="scrResult" class="screen overlay hidden">
+    <div class="result-card">
+      <h2 id="resTitle">レース結果</h2>
+      <div class="res-grid">
+        <div><h3>着順</h3><table id="resOrder" class="res-table"></table></div>
+        <div><h3>払戻金</h3><table id="resPay" class="res-table"></table></div>
+      </div>
+      <h3>あなたの電券</h3>
+      <div id="resMine" class="res-mine"></div>
+      <div class="res-total">
+        <div>払戻合計 <b id="resReturn">0円</b></div>
+        <div>所持金 <b id="resBalance" class="count">0円</b></div>
+      </div>
+      <button id="btnToShare" class="btn primary big">SNSで共有して次へ</button>
+    </div>
+  </section>
+
+  <!-- SNS共有 -->
+  <section id="scrShare" class="screen overlay hidden">
+    <div class="share-card">
+      <h2>結果をシェア</h2>
+      <img id="shareImg" alt="レース結果画像">
+      <textarea id="shareText" readonly></textarea>
+      <div class="share-btns">
+        <a id="btnX" class="btn x" target="_blank" rel="noopener">𝕏 でポスト</a>
+        <button id="btnLine" class="btn line">LINEで送る</button>
+        <button id="btnNative" class="btn">共有…</button>
+        <button id="btnCopy" class="btn">テキストをコピー</button>
+        <a id="btnDl" class="btn" download="keiden-result.png">画像を保存</a>
+      </div>
+      <button id="btnNext" class="btn primary big">次のレースへ</button>
+    </div>
+  </section>
+
+  <!-- ゲームオーバー -->
+  <section id="scrOver" class="screen overlay hidden">
+    <div class="result-card center">
+      <h2>破産……</h2>
+      <p id="overText"></p>
+      <button id="btnRestart" class="btn primary big">新しい資金で再スタート</button>
+    </div>
+  </section>
+
+  <!-- 遊び方 -->
+  <section id="scrHow" class="screen overlay hidden">
+    <div class="result-card how">
+      <h2>遊び方</h2>
+      <ol>
+        <li>出走表で各電車の<b>最高速・加速・曲線・持久</b>、<b>調子</b>、コース<b>適性</b>、<b>停車駅</b>、<b>枠順</b>をチェック。</li>
+        <li>賭け式を選んでマークし、1点あたりの金額（100円単位）を決めて購入。何枚でも買えます。</li>
+        <li>「発車！」で締切。オッズは約12万人分のAI購入者の投票で決まるパリミュチュエル方式（控除率20〜27.5%）。</li>
+        <li>電車は複線で走り、<b>追い抜き駅</b>（待避線つき）と<b>渡り線</b>でのみ追い抜けます。各車は1周に1回、指定の駅で停車します。遅い先行車は駅で待避することも。</li>
+        <li>レース後は払戻金が所持金に加算され、SNS共有画面が開きます。所持金は次のレースへ持ち越し。0円になったら破産です。</li>
+      </ol>
+      <table class="res-table"><tr><th>単勝</th><td>1着を当てる</td></tr><tr><th>複勝</th><td>3着以内を当てる</td></tr><tr><th>枠連</th><td>1・2着の枠番の組合せ</td></tr><tr><th>電連</th><td>1・2着の組合せ（順不同）</td></tr><tr><th>ワイド</th><td>3着以内の2台の組合せ</td></tr><tr><th>電単</th><td>1・2着を順番通り</td></tr><tr><th>3連複</th><td>1〜3着の組合せ（順不同）</td></tr><tr><th>3連単</th><td>1〜3着を順番通り</td></tr></table>
+      <button id="btnHowClose" class="btn primary">閉じる</button>
+    </div>
+  </section>
+
+  <div id="menu" class="menu hidden">
+    <button id="mnHow">遊び方</button>
+    <button id="mnStats">成績</button>
+    <button id="mnReset">データをリセット</button>
+  </div>
+  <div id="toast" class="toast"></div>
+</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
