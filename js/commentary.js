@@ -15,8 +15,8 @@ export class Commentator {
     }
     this.hideTimer = null;
   }
-  setMuted(m) { this.muted = m; if (m && this.supported) speechSynthesis.cancel(); this.queue = []; this.speaking = false; }
-  reset() { this.queue = []; this.speaking = false; if (this.supported) speechSynthesis.cancel(); this.show(''); }
+  setMuted(m) { this.muted = m; this.queue = []; this._cancel(); }
+  reset() { this.queue = []; this._cancel(); this.show(''); }
 
   show(text) {
     if (!this.el) return;
@@ -27,39 +27,46 @@ export class Commentator {
   }
 
   // priority: 0=通常 1=重要 2=最重要（割り込み）
+  // 待ち行列は最大1件。古い・低優先のものは捨てて、実況が遅れて溜まらないようにする。
   say(text, priority = 0, excite = 0.5) {
     const now = performance.now();
-    if (priority >= 2) { this.queue = []; if (this.supported) speechSynthesis.cancel(); this.speaking = false; }
+    if (priority >= 2) { this.queue = []; this._cancel(); }
     else if (this.speaking) {
-      // 重要度の低いものは間引く
-      this.queue = this.queue.filter((q) => q.priority > priority);
-      if (this.queue.length >= 2) return;
+      this.queue = this.queue.filter((q) => q.priority > priority);   // 同格以下の待機は最新で置き換え
+      if (this.queue.length >= 1 || priority < 1 && this.queue.some((q) => q.priority >= 1)) return;
     }
     this.queue.push({ text, priority, excite, t: now });
     this._pump();
+  }
+  _cancel() {
+    this.cur = null; this.speaking = false; clearTimeout(this.gapTimer); clearTimeout(this.safety);
+    if (this.supported) speechSynthesis.cancel();
   }
 
   _pump() {
     if (this.speaking || !this.queue.length) return;
     const item = this.queue.shift();
-    if (performance.now() - item.t > 6000 && item.priority < 1) return this._pump();
+    const age = performance.now() - item.t;
+    if (age > (item.priority < 1 ? 3500 : 8000)) return this._pump();   // 古い実況は読まない
     this.show(item.text);
-    if (this.muted || !this.supported) {
-      this.speaking = true;
-      setTimeout(() => { this.speaking = false; this._pump(); }, 1200 + item.text.length * 110);
-      return;
-    }
-    const u = new SpeechSynthesisUtterance(item.text.replace(/→/g, 'から').replace(/(\d+)番/g, '$1番'));
+    const id = (this.seq = (this.seq || 0) + 1);
+    this.cur = id; this.speaking = true;
+    // 読み終わり（または安全タイマー）→ 少し間を置いて次へ
+    const done = () => {
+      if (this.cur !== id) return;       // キャンセル済みの発話の遅延イベントは無視（重なり防止）
+      this.cur = null; clearTimeout(this.safety);
+      this.gapTimer = setTimeout(() => { this.speaking = false; this._pump(); }, 280);
+    };
+    if (this.muted || !this.supported) { this.safety = setTimeout(done, 1500 + item.text.length * 140); return; }
+    const u = new SpeechSynthesisUtterance(item.text.replace(/→/g, 'から'));
     u.lang = 'ja-JP';
     if (this.voice) u.voice = this.voice;
     const male = this.voice && isMale(this.voice);
-    u.pitch = male ? 1.15 + item.excite * 0.2 : 0.85;
-    u.rate = 1.25 + item.excite * 0.35;
+    u.pitch = male ? 1.12 + item.excite * 0.2 : 0.85;
+    u.rate = 1.0 + item.excite * 0.2;     // ゆっくりめ（旧 1.25〜1.6 → 1.0〜1.2）。それでも元気な若手実況
     u.volume = 1;
-    this.speaking = true;
-    const done = () => { if (!this.speaking) return; this.speaking = false; this._pump(); };
     u.onend = done; u.onerror = done;
-    setTimeout(done, 1500 + item.text.length * 260);
+    this.safety = setTimeout(done, 2200 + item.text.length * 330);
     speechSynthesis.speak(u);
   }
 }

@@ -69,6 +69,10 @@ class Game {
   }
 
   bind() {
+    // 最初のユーザー操作でAudioContextを解錠（iOS等はtouchend/clickが必要）
+    const unlock = () => { this.sfx.ensure(); };
+    for (const ev of ['pointerdown', 'touchend', 'click', 'keydown']) window.addEventListener(ev, unlock, { passive: true });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && this.sfx.ctx && this.sfx.ctx.state === 'suspended') this.sfx.ctx.resume(); });
     $('btnStart').addEventListener('click', () => { this.sfx.ensure(); this.unlockSpeech(); this.nextRace(); });
     $('btnGo').addEventListener('click', () => this.startRace());
     $('btnMute').addEventListener('click', () => this.setMuted(!this.muted));
@@ -99,7 +103,7 @@ class Game {
     window.addEventListener('keydown', (e) => {
       if (this.state !== 'race') return;
       const map = { 1: 'auto', 2: 'leader', 3: 'chase', 4: 'tv', 5: 'aerial', 6: 'cab' };
-      if (map[e.key]) { this.director.setMode(map[e.key]); this.hud.syncCam(); }
+      if (map[e.key]) { this.director.setLock(null); this.director.setMode(map[e.key]); this.hud.syncCam(); }
     });
   }
 
@@ -224,7 +228,7 @@ class Game {
     this.state = 'countdown';
     this.show('scrRace');
     this.hud.open();
-    this.simAcc = 0; this.finishing = false; this.thirdT = null;
+    this.simAcc = 0; this.finishing = false; this.thirdT = null; this.cheerT = null; this.lastCheer = 0;
     this.caller.intro(`第${this.raceNo}レース、${this.raceName.replace(/（.*）/, '')}`, this.course);
     this.sfx.melody();
     const cd = $('countdown');
@@ -233,9 +237,30 @@ class Game {
     const tick = () => {
       if (this.state !== 'countdown') { cd.classList.add('hidden'); return; }
       if (n > 0) { cd.textContent = n; this.sfx.bell(); n--; setTimeout(tick, 900); }
-      else { cd.textContent = '発車！'; this.sfx.fanfare(); setTimeout(() => cd.classList.add('hidden'), 700); this.state = 'race'; this.sfx.startRun(); }
+      else { cd.textContent = '発車！'; this.sfx.fanfare(); setTimeout(() => cd.classList.add('hidden'), 700); this.state = 'race'; this.sfx.startRun(); this.sfx.horn(); }
     };
     setTimeout(tick, 1800);
+  }
+
+  // 電車 num がカメラにどれだけ近いか（0〜1）
+  nearness(num) {
+    const tr = this.sim.trains.find((t) => t.num === num); if (!tr) return 0;
+    if (this.director.lockNum === num) return 1;
+    const p = this.track.sample(tr.s - 10), c = this.camera.position;
+    return Math.max(0, 1 - Math.hypot(p.x - c.x, p.z - c.z, c.y) / 190);
+  }
+  // 先頭がゴール前（残りレース距離の約10%）に入ったら大歓声。ゴール後もしばらく続けて減衰
+  updateCheer() {
+    const sim = this.sim, lead = sim.order[0];
+    const win = Math.max(300, sim.D * 0.1);
+    const toFinish = sim.D - lead.s;
+    let lv = 0;
+    if (sim.firstFinishT === null) lv = toFinish < win ? Math.min(1, 0.35 + 0.65 * (1 - toFinish / win)) : 0;
+    else lv = Math.max(0, 1 - (sim.t - sim.firstFinishT) / 9);
+    const f = this.track.sample(0), c = this.camera.position;   // 決勝線に近いほど大きく聞こえる
+    const near = Math.max(0, 1 - Math.hypot(f.x - c.x, f.z - c.z) / 400);
+    this.sfx.setCheer(lv, near);
+    this.world.setCrowdExcite?.(lv);
   }
 
   skipRace() {
@@ -249,7 +274,8 @@ class Game {
   finishRace() {
     if (this.state === 'result') return;
     this.state = 'result';
-    this.sfx.stopRun();
+    this.sfx.stopRun(); this.sfx.setCheer(0);
+    this.world.setCrowdExcite?.(0.35);
     if (!this.sim.done) { this.sim.recordEvents = false; this.sim.runToEnd(0.1, 900); }
     const res = this.sim.result();
     const order = res.map((x) => x.num);
@@ -276,8 +302,17 @@ class Game {
       res, order, settle, totalReturn, totalBet: this.totalBet, bestHit, balance: sv.balance, profit: totalReturn - this.totalBet,
       wakuOf, names: Object.fromEntries(this.entrants.map((e) => [e.num, e.def.name])), models: Object.fromEntries(this.entrants.map((e) => [e.num, e.def.model])),
     };
+    // 波乱判定：6番人気以下（単勝人気）が3着以内 → 大悲鳴
+    const tanRank = this.pools.popularityRank('tan');
+    const upsets = res.slice(0, 3).map((x, i) => ({ num: x.num, pos: i + 1, ninki: tanRank[String(x.num)] })).filter((u) => u.ninki >= 6);
+    r.upset = null;
+    if (upsets.length) {
+      const worst = upsets.reduce((a, b) => (b.ninki > a.ninki ? b : a));
+      const intensity = Math.min(1, 0.2 + (worst.ninki - 6) * 0.2 + (upsets.length - 1) * 0.15 + (worst.pos === 1 ? 0.15 : 0));
+      r.upset = { list: upsets, worst, intensity };
+    }
     this.lastResult = r;
-    setTimeout(() => this.results.show(r), 300);
+    setTimeout(() => { this.results.show(r); if (r.upset) this.sfx.scream(r.upset.intensity); }, 300);
   }
 
   gameOver() {
@@ -298,7 +333,11 @@ class Game {
       let steps = 0;
       while (this.simAcc >= SIM_DT && steps < 60) {
         this.sim.step(SIM_DT); this.simAcc -= SIM_DT; steps++;
-        for (const ev of this.sim.events.splice(0)) this.caller.handle(ev, this.sim);
+        for (const ev of this.sim.events.splice(0)) {
+          this.caller.handle(ev, this.sim);
+          if (ev.type === 'stopArrive') this.sfx.brake(this.nearness(ev.num));
+          if (ev.type === 'finish' && ev.pos === 1) { this.sfx.cheerBurst(1); this.cheerT = this.t; }
+        }
       }
       this.caller.tick(this.sim);
       // 3着確定から少し後に結果へ
@@ -322,10 +361,11 @@ class Game {
       }
       if (this.state === 'race') {
         this.hud.update(this.sim, dt);
-        // 走行音：カメラに近い列車の速度
-        let best = 1e9, v = 0;
-        for (const tr of this.sim.trains) { const p = tk.sample(tr.s); const d = Math.hypot(p.x - this.camera.position.x, p.z - this.camera.position.z); if (d < best) { best = d; v = tr.v; } }
-        this.sfx.updateRun(v, Math.max(0, 1 - best / 160), dt);
+        // 走行音（近い3編成・追従中の電車は常に大きく）＋ゴール前の大歓声
+        const cd = this.camera.getWorldDirection(this._cd || (this._cd = new THREE.Vector3()));
+        const lock = this.director.lockNum;
+        this.sfx.updateRun(this.sim.trains, tk, this.camera, { focus: lock, tunnel: this.director.inTunnel, timeScale: this.timeScale, camDir: { x: cd.x, z: cd.z } }, dt);
+        this.updateCheer();
       }
     } else {
       const c = tk.pos(-40, 0);

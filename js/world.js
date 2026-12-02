@@ -2,6 +2,7 @@
 import * as THREE from '../vendor/three.module.js';
 import { extrudeAlong, mergeGeometries, colorize, boxAt, gableRoof, boxWorldUV } from './geom.js';
 import * as TX from './textures.js';
+import { buildSpectators } from './spectators.js';
 import { LANES, TAPER, XOVER } from './track.js';
 import { RNG, makeNoise2D, smoothstep, clamp } from './rng.js';
 
@@ -89,12 +90,14 @@ export function buildWorld(scene, track, course) {
   buildStations(W, add, track, course, clr, rng);
   buildTunnels(W, add, track, course);
   buildStartFinish(W, add, track, clr);
+  buildSpectators(W, add, track);
   if (course.theme === 'office') buildOffice(W, add, track, clr, noise, rng);
   if (course.theme === 'residential') buildResidential(W, add, track, clr, noise, rng);
   if (course.theme === 'tunnel') buildForest(W, add, track, clr, rng, 4200, true);
   if (course.theme === 'country') buildCountry(W, add, track, clr, noise, rng);
 
   W.update = (focus) => {
+    W.updateCrowd && W.updateCrowd();
     sun.position.set(focus.x + sunDir.x * 400, sunDir.y * 400, focus.z + sunDir.z * 400);
     sun.target.position.set(focus.x, 0, focus.z);
     W.sky.position.set(focus.x, 0, focus.z);

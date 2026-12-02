@@ -44,6 +44,12 @@ export class Results {
       h += `<tr><td>${i + 1}</td><td>${wakuBadge(x.num, g.wakuOf)}</td><td>${e.def.name}</td><td>${x.lateFinish ? '-' : timeText(x.time)}</td><td>${i === 0 ? '' : x.lateFinish ? '大差' : marginText(x.gapM)}</td><td>${tanRank[String(x.num)]}</td></tr>`;
     });
     $('resOrder').innerHTML = h;
+    const ub = $('upsetBanner');
+    if (r.upset) {
+      const w = r.upset.worst;
+      ub.innerHTML = `🌀 波乱！ 🌀<small>${w.ninki}番人気 ${w.num}番${g.byNum[w.num].def.name} が${w.pos}着！${r.upset.list.length > 1 ? `（人気薄が${r.upset.list.length}頭 3着以内）` : ''}　スタンドは大悲鳴…！</small>`;
+      ub.classList.remove('hidden'); ub.style.animation = 'none'; void ub.offsetWidth; ub.style.animation = '';
+    } else ub.classList.add('hidden');
     // 払戻
     let p = '';
     for (const b of BET_TYPES) {

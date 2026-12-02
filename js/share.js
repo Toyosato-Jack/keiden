@@ -7,6 +7,7 @@ import { yen } from './storage.js';
 export function shareText(r) {
   const top = r.order.slice(0, 3).join('-');
   let t = `【競電】第${r.raceNo}R ${r.raceName}（${r.courseName}）\n着順 ${top}\n`;
+  if (r.upset) t += `🌀波乱！${r.upset.worst.ninki}番人気が${r.upset.worst.pos}着！\n`;
   if (r.totalReturn > 0) {
     const b = r.bestHit;
     t += `🎯 ${BET[b.type].name} ${keyLabel(b.type, b.key)} 的中！ 払戻 ${yen(r.totalReturn)}\n`;

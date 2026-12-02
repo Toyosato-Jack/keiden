@@ -189,3 +189,15 @@ button { font-family: inherit; }
   .res-grid { grid-template-columns: 1fr; }
   .title-logo { font-size: 80px; }
 }
+
+/* 順位表タップで追従 */
+.rank-row { cursor: pointer; -webkit-tap-highlight-color: transparent; user-select: none; }
+.rank-row:hover { background: rgba(255, 255, 255, 0.08); }
+.rank-row.sel { background: rgba(0, 200, 255, 0.28); outline: 2px solid #35d0ff; outline-offset: -1px; }
+.rank-row .cam { font-size: 11px; }
+.rank-board::after { content: '行をタップでその電車を追従／もう一度で解除'; display: block; margin-top: 4px; font-size: 10px; color: var(--sub); text-align: center; }
+@media (pointer: coarse) { .rank-row { padding: 6px 4px; } }
+/* 波乱バナー */
+.upsetbanner { margin: 4px 0 10px; padding: 10px 14px; border-radius: 12px; text-align: center; font-weight: 900; font-size: 30px; letter-spacing: 0.1em; color: #fff; background: repeating-linear-gradient(135deg, #7a0c1e 0 14px, #a3102a 14px 28px); border: 3px solid #ffd400; text-shadow: 0 3px 0 #000; animation: upsetShake 0.5s ease 3, pop 0.6s ease; }
+.upsetbanner small { display: block; font-size: 14px; letter-spacing: 0; color: #ffe08a; text-shadow: none; margin-top: 2px; }
+@keyframes upsetShake { 0%, 100% { transform: translateX(0) rotate(0); } 20% { transform: translateX(-8px) rotate(-1deg); } 40% { transform: translateX(8px) rotate(1deg); } 60% { transform: translateX(-6px); } 80% { transform: translateX(6px); } }

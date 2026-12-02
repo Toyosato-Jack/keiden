@@ -14,11 +14,26 @@ export class Hud {
     $('camBtns').innerHTML = CAM_MODES.map((m) => `<button data-m="${m.id}">${m.name}</button>`).join('');
     $('camBtns').addEventListener('click', (e) => {
       const m = e.target.dataset.m; if (!m) return;
+      this.g.director.setLock(null);   // カメラ手動選択で追従は解除
       this.g.director.setMode(m);
       this.syncCam();
     });
     this.lastRank = 0;
+    // 順位表タップ → その電車にカメラを追従。同じ行をもう一度タップで解除。
+    // 表は0.25秒ごとに作り直されるので、click ではなく pointerdown（マウス・タッチ共通）で拾う
+    const rb = $('rankBoard');
+    rb.addEventListener('pointerdown', (e) => {
+      const row = e.target.closest?.('.rank-row'); if (!row || !row.dataset.num) return;
+      e.preventDefault();
+      this.g.sfx.ensure();
+      const on = this.g.director.toggleLock(Number(row.dataset.num));
+      this.lastRank = 1;                       // 即座に再描画
+      this.refreshRank();
+      this.g.toast(on ? `📷 ${on}番にカメラを追従` : '追従を解除しました');
+    });
+    rb.style.touchAction = 'manipulation';
   }
+  refreshRank() { if (this.g.sim && this.g.state === 'race') { this.lastRank = 1; this.update(this.g.sim, 0); } }
   syncCam() { document.querySelectorAll('#camBtns button').forEach((b) => b.classList.toggle('on', b.dataset.m === this.g.director.mode)); }
 
   open() {
@@ -53,7 +68,7 @@ export class Hud {
         else if (tr.finished && lead.finished) gap = `+${(tr.finishT - lead.finishT).toFixed(1)}秒`;
         else gap = `+${Math.round((lead.finished ? sim.D : lead.s) - tr.s)}m`;
         const st = tr.dwell > 0 ? '<span class="st">停車</span>' : tr.waiting ? '<span class="st">信号</span>' : tr.yielding ? '<span class="st y">待避</span>' : '';
-        h += `<div class="rank-row ${this.mine.has(tr.num) ? 'mine' : ''}"><span class="p">${i + 1}</span>${wakuBadge(tr.num, g.wakuOf)}<span class="n">${e.def.name}</span>${st}<span class="g">${gap}</span></div>`;
+        h += `<div class="rank-row ${this.mine.has(tr.num) ? 'mine' : ''} ${g.director.lockNum === tr.num ? 'sel' : ''}" data-num="${tr.num}" role="button"><span class="p">${i + 1}</span>${wakuBadge(tr.num, g.wakuOf)}<span class="n">${e.def.name}</span>${g.director.lockNum === tr.num ? '<span class="cam">📷</span>' : ''}${st}<span class="g">${gap}</span></div>`;
       });
       $('rankBoard').innerHTML = h;
       this.renderTickets(sim.order.map((t) => t.num));
