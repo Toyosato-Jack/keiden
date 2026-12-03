@@ -1,6 +1,6 @@
 // 線路（閉ループ）のジオメトリ計算：位置・接線・曲率・駅（追い抜き駅）・トンネル
-import * as THREE from '../vendor/three.module.js?v=20261203-stand';
-import { smoothstep } from './rng.js?v=20261203-stand';
+import * as THREE from '../vendor/three.module.js?v=20261203-follow';
+import { smoothstep } from './rng.js?v=20261203-follow';
 
 export const LANES = [-6.6, -2.2, 2.2, 6.6]; // 0:待避線(左) 1:本線(左) 2:本線(右) 3:待避線(右)
 export const TAPER = 50;      // 分岐器の長さ

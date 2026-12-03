@@ -1,7 +1,7 @@
 // パドック画面：出走表・マークシート・購入済み電券・オッズ板
-import { WAKU } from '../data.js?v=20261203-stand';
-import { BET, BET_TYPES, expandSelection, keyLabel } from '../betting.js?v=20261203-stand';
-import { yen } from '../storage.js?v=20261203-stand';
+import { WAKU } from '../data.js?v=20261203-follow';
+import { BET, BET_TYPES, expandSelection, keyLabel } from '../betting.js?v=20261203-follow';
+import { yen } from '../storage.js?v=20261203-follow';
 
 const $ = (id) => document.getElementById(id);
 export const wakuBadge = (num, wakuOf, cls = 'num') => { const w = WAKU[wakuOf(num)]; return `<span class="${cls}" style="background:${w.color};color:${w.text}">${num}</span>`; };

@@ -1,23 +1,23 @@
 // 競電 KEIDEN — メイン（ゲーム進行）
-import * as THREE from '../vendor/three.module.js?v=20261203-stand';
-import { COURSES, WEATHERS, wakuOf } from './data.js?v=20261203-stand';
-import { Track } from './track.js?v=20261203-stand';
-import { RaceSim } from './sim.js?v=20261203-stand';
-import { createRace } from './setup.js?v=20261203-stand';
-import { Pools, monteCarlo, ticketPayout, BET } from './betting.js?v=20261203-stand';
-import { buildWorld } from './world.js?v=20261203-stand';
-import { TrainView } from './trainModel.js?v=20261203-stand';
-import { Director } from './camera.js?v=20261203-stand';
-import { Commentator, RaceCaller } from './commentary.js?v=20261203-stand';
-import { Sfx } from './audio.js?v=20261203-stand';
-import { RNG } from './rng.js?v=20261203-stand';
-import { loadSave, newSave, writeSave, clearSave, yen } from './storage.js?v=20261203-stand';
-import { Paddock } from './ui/paddock.js?v=20261203-stand';
-import { Hud } from './ui/hud.js?v=20261203-stand';
-import { Results } from './ui/result.js?v=20261203-stand';
-import { Top5Ui } from './ui/top5.js?v=20261203-stand';
-import { WAKU } from './data.js?v=20261203-stand';
-import { generatePeriodRaces, simulateTop5Crowd, newPeriod, isSalesRace, isCurrentPeriod, deserializeEntrants, periodIsUsable, recordWinner, settlePeriod, userPayout, netFund, payoutPer100, TOP5_TAKEOUT } from './top5.js?v=20261203-stand';
+import * as THREE from '../vendor/three.module.js?v=20261203-follow';
+import { COURSES, WEATHERS, wakuOf } from './data.js?v=20261203-follow';
+import { Track } from './track.js?v=20261203-follow';
+import { RaceSim } from './sim.js?v=20261203-follow';
+import { createRace } from './setup.js?v=20261203-follow';
+import { Pools, monteCarlo, ticketPayout, BET } from './betting.js?v=20261203-follow';
+import { buildWorld } from './world.js?v=20261203-follow';
+import { TrainView } from './trainModel.js?v=20261203-follow';
+import { Director } from './camera.js?v=20261203-follow';
+import { Commentator, RaceCaller } from './commentary.js?v=20261203-follow';
+import { Sfx } from './audio.js?v=20261203-follow';
+import { RNG } from './rng.js?v=20261203-follow';
+import { loadSave, newSave, writeSave, clearSave, yen } from './storage.js?v=20261203-follow';
+import { Paddock } from './ui/paddock.js?v=20261203-follow';
+import { Hud } from './ui/hud.js?v=20261203-follow';
+import { Results } from './ui/result.js?v=20261203-follow';
+import { Top5Ui } from './ui/top5.js?v=20261203-follow';
+import { WAKU } from './data.js?v=20261203-follow';
+import { generatePeriodRaces, simulateTop5Crowd, newPeriod, isSalesRace, isCurrentPeriod, deserializeEntrants, periodIsUsable, recordWinner, settlePeriod, userPayout, netFund, payoutPer100, TOP5_TAKEOUT } from './top5.js?v=20261203-follow';
 
 const $ = (id) => document.getElementById(id);
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
@@ -112,7 +112,7 @@ class Game {
     window.addEventListener('keydown', (e) => {
       if (this.state !== 'race' && this.state !== 'countdown') return;
       const map = { 1: 'auto', 2: 'leader', 3: 'chase', 4: 'tv', 5: 'aerial', 6: 'cab', 7: 'stands', g: 'stands', G: 'stands' };
-      if (map[e.key]) { this.director.setLock(null); this.director.setMode(map[e.key]); this.hud.syncCam(); }
+      if (map[e.key]) { this.director.setMode(map[e.key]); this.hud.syncCam(); }
     });
     const lookIgnore = (el) => !!(el && el.closest && el.closest('button, input, a, select, textarea, .rank-board, .hud-controls, .speed-btns, .cam-btns, #minimap, #menu, #myTickets'));
     window.addEventListener('pointerdown', (e) => {

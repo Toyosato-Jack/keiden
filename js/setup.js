@@ -1,7 +1,7 @@
 // レース番組の作成（出走車の選定・調子・停車駅・ハンデ枠順）
-import { ROSTER, FIELD_SIZE, wakuOf } from './data.js?v=20261203-stand';
-import { RaceSim } from './sim.js?v=20261203-stand';
-import { RNG } from './rng.js?v=20261203-stand';
+import { ROSTER, FIELD_SIZE, wakuOf } from './data.js?v=20261203-follow';
+import { RaceSim } from './sim.js?v=20261203-follow';
+import { RNG } from './rng.js?v=20261203-follow';
 
 
 export function timeTrial(track, entrant, laps) {

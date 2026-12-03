@@ -1,9 +1,9 @@
 // 結果・払戻・SNS共有・破産画面
-import { BET, BET_TYPES, keyLabel, ticketPayout } from '../betting.js?v=20261203-stand';
-import { marginText, timeText } from '../sim.js?v=20261203-stand';
-import { shareImage, shareText } from '../share.js?v=20261203-stand';
-import { yen } from '../storage.js?v=20261203-stand';
-import { wakuBadge } from './paddock.js?v=20261203-stand';
+import { BET, BET_TYPES, keyLabel, ticketPayout } from '../betting.js?v=20261203-follow';
+import { marginText, timeText } from '../sim.js?v=20261203-follow';
+import { shareImage, shareText } from '../share.js?v=20261203-follow';
+import { yen } from '../storage.js?v=20261203-follow';
+import { wakuBadge } from './paddock.js?v=20261203-follow';
 
 const $ = (id) => document.getElementById(id);
 

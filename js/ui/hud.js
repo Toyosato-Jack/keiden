@@ -1,8 +1,8 @@
 // レース中のHUD：順位表・ミニマップ・残り距離・自分の電券の状況
-import { WAKU } from '../data.js?v=20261203-stand';
-import { BET, keyLabel, winningKeys } from '../betting.js?v=20261203-stand';
-import { CAM_MODES } from '../camera.js?v=20261203-stand';
-import { wakuBadge } from './paddock.js?v=20261203-stand';
+import { WAKU } from '../data.js?v=20261203-follow';
+import { BET, keyLabel, winningKeys } from '../betting.js?v=20261203-follow';
+import { CAM_MODES } from '../camera.js?v=20261203-follow';
+import { wakuBadge } from './paddock.js?v=20261203-follow';
 
 const $ = (id) => document.getElementById(id);
 
@@ -14,12 +14,11 @@ export class Hud {
     $('camBtns').innerHTML = CAM_MODES.map((m) => `<button data-m="${m.id}">${m.name}</button>`).join('');
     $('camBtns').addEventListener('click', (e) => {
       const m = e.target.dataset.m; if (!m) return;
-      this.g.director.setLock(null);   // カメラ手動選択で追従は解除
-      this.g.director.setMode(m);
+      this.g.director.setMode(m);      // 選択中ならその電車に角度を適用（解除しない）
       this.syncCam();
     });
     this.lastRank = 0;
-    // 順位表タップ → その電車にカメラを追従。同じ行をもう一度タップで解除。
+    // 順位表タップ → その電車を選択（カメラ角度はその電車に適用）。同じ行をもう一度タップで解除。
     // 表は0.25秒ごとに作り直されるので、click ではなく pointerdown（マウス・タッチ共通）で拾う
     const rb = $('rankBoard');
     rb.addEventListener('pointerdown', (e) => {
@@ -29,7 +28,7 @@ export class Hud {
       const on = this.g.director.toggleLock(Number(row.dataset.num));
       this.lastRank = 1;                       // 即座に再描画
       this.refreshRank();
-      this.g.toast(on ? `📷 ${on}番にカメラを追従` : '追従を解除しました');
+      this.g.toast(on ? `📷 ${on}番を選択（角度ボタンで視点を変更）` : '選択を解除しました');
     });
     rb.style.touchAction = 'manipulation';
   }
