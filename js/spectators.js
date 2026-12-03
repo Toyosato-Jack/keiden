@@ -1,8 +1,8 @@
 // ゴール付近の3D観客：InstancedMesh（頭・胴体・両腕）＋頂点シェーダでの軽量アニメ
 // ・スタンド9段、駅ホーム、線路脇の柵沿い、全コース共通で決勝線(s=0)周辺に配置
 // ・通常は小さく体を揺らす／一部は手を振る。大歓声時（excite→1）は全員がジャンプして両手を振り上げる
-import * as THREE from '../vendor/three.module.js?v=20261203-cam';
-import { mergeGeometries } from './geom.js?v=20261203-cam';
+import * as THREE from '../vendor/three.module.js?v=20261203-stand';
+import { mergeGeometries } from './geom.js?v=20261203-stand';
 
 const SHIRTS = ['#e63946', '#f4a261', '#2a9d8f', '#264653', '#e9c46a', '#457b9d', '#ffffff', '#8338ec', '#ff006e', '#06d6a0', '#118ab2', '#ef476f', '#ffd166', '#3a86ff', '#222831', '#9bc53d', '#f77f00', '#7f5539', '#b5179e', '#dddddd'];
 const SKINS = ['#f3d2b3', '#e8b98f', '#d9a074', '#c68a5c', '#a86f47', '#8d5a3a'];
@@ -145,6 +145,47 @@ export function buildSpectators(W, add, track, opts = {}) {
 
   W.crowdCount = N;
   W.crowdExcite = 0;
+  W.crowdPeople = people;
+  W.crowdMeshes = meshes;
+  W._crowdHidden = false;
+  const hideMtx = new THREE.Matrix4(), hideQ = new THREE.Quaternion(), hideP = new THREE.Vector3(), hideS = new THREE.Vector3(), hideUp = new THREE.Vector3(0, 1, 0);
+  const applyCrowdScale = (scaleOf) => {
+    people.forEach((p, i) => {
+      hideQ.setFromAxisAngle(hideUp, p.yaw);
+      hideP.set(p.x, p.y, p.z);
+      hideS.setScalar(scaleOf(p, i));
+      hideMtx.compose(hideP, hideQ, hideS);
+      for (const m of meshes) m.setMatrixAt(i, hideMtx);
+    });
+    for (const m of meshes) m.instanceMatrix.needsUpdate = true;
+  };
+  // 観客席カメラ用：足元のバブルと視線近傍の観客をスケール0で隠す（ジャンプしても位置は同じ）
+  W.hideCrowdNear = (origin, opts = {}) => {
+    const radius = opts.radius ?? 4.2;
+    const coneDist = opts.coneDist ?? 10;
+    const coneCos = opts.coneCos ?? Math.cos(42 * Math.PI / 180);
+    const fwd = opts.forward || null;
+    const fx = fwd ? fwd.x : 0, fz = fwd ? fwd.z : 0;
+    const flen = Math.hypot(fx, fz) || 1;
+    const fnx = fx / flen, fnz = fz / flen;
+    applyCrowdScale((p) => {
+      const dx = p.x - origin.x, dz = p.z - origin.z;
+      const hy = Math.hypot(dx, dz);
+      const dy = (p.y + 1.0) - (origin.y || 0); // 胴体あたり
+      const d3 = Math.hypot(hy, dy);
+      let hide = hy < radius || d3 < 2.6;
+      if (!hide && fwd && hy < coneDist && hy > 0.01) {
+        if ((dx * fnx + dz * fnz) / hy >= coneCos) hide = true;
+      }
+      return hide ? 0 : p.scale;
+    });
+    W._crowdHidden = true;
+  };
+  W.restoreCrowdHide = () => {
+    if (!W._crowdHidden) return;
+    applyCrowdScale((p) => p.scale);
+    W._crowdHidden = false;
+  };
   let target = 0;
   W.setCrowdExcite = (k) => { target = Math.max(0, Math.min(1, k)); };
   let last = performance.now();

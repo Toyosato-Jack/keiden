@@ -1,12 +1,12 @@
 // TOP5 購入画面・進行表示
-import { yen } from '../storage.js?v=20261203-cam';
-import { wakuBadge } from './paddock.js?v=20261203-cam';
+import { yen } from '../storage.js?v=20261203-stand';
+import { wakuBadge } from './paddock.js?v=20261203-stand';
 import {
   TOP5_TAKEOUT, TOP5_UNIT, isSalesRace, legOf, favoriteNum, expandLegs, fillPartial,
   randomKeys, addPool, payoutPer100, payoutRange, ticketAlive, keyLegHits, formatKey, userPayout,
-} from '../top5.js?v=20261203-cam';
-import { wakuOf, ROSTER } from '../data.js?v=20261203-cam';
-import { RNG } from '../rng.js?v=20261203-cam';
+} from '../top5.js?v=20261203-stand';
+import { wakuOf, ROSTER } from '../data.js?v=20261203-stand';
+import { RNG } from '../rng.js?v=20261203-stand';
 
 const $ = (id) => document.getElementById(id);
 

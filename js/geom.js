@@ -1,5 +1,5 @@
 // ジオメトリ補助：線路に沿った押し出し、ジオメトリ結合
-import * as THREE from '../vendor/three.module.js?v=20261203-cam';
+import * as THREE from '../vendor/three.module.js?v=20261203-stand';
 
 // profileFn(s) → [[off, y], ...]（左下→上→右下の順で外向き面）
 export function extrudeAlong(track, s0, s1, step, profileFn, opts = {}) {

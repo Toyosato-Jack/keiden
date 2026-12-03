@@ -1,8 +1,8 @@
 // TOP5（WIN5風）：これから行われる5レースの1着を当てる独自プール
-import { COURSES, WEATHERS, ROSTER } from './data.js?v=20261203-cam';
-import { Track } from './track.js?v=20261203-cam';
-import { createRace } from './setup.js?v=20261203-cam';
-import { RNG } from './rng.js?v=20261203-cam';
+import { COURSES, WEATHERS, ROSTER } from './data.js?v=20261203-stand';
+import { Track } from './track.js?v=20261203-stand';
+import { createRace } from './setup.js?v=20261203-stand';
+import { RNG } from './rng.js?v=20261203-stand';
 
 export const TOP5_LEGS = 5;
 export const TOP5_TAKEOUT = 0.3;

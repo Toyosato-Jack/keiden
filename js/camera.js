@@ -1,6 +1,6 @@
 // カメラワーク：オート（中継風）・先頭追従・追走・サイド中継・俯瞰・運転席
-import * as THREE from '../vendor/three.module.js?v=20261203-cam';
-import { TRAIN_LEN } from './sim.js?v=20261203-cam';
+import * as THREE from '../vendor/three.module.js?v=20261203-stand';
+import { TRAIN_LEN } from './sim.js?v=20261203-stand';
 
 export const CAM_MODES = [
   { id: 'auto', name: 'オート' },
@@ -12,6 +12,8 @@ export const CAM_MODES = [
   { id: 'stands', name: '観客席' },
 ];
 const DEFAULT_FOV = 55;
+const DEFAULT_NEAR = 0.5;
+const STAND_NEAR = 1.0;
 const STAND_YAW_LIM = 1.25;
 const STAND_PITCH_MIN = -0.5;
 const STAND_PITCH_MAX = 0.55;
@@ -19,8 +21,8 @@ const STAND_FOV_MIN = 28;
 const STAND_FOV_MAX = 72;
 
 export class Director {
-  constructor(camera, track, canvas) {
-    this.cam = camera; this.track = track; this.canvas = canvas || null;
+  constructor(camera, track, canvas, world) {
+    this.cam = camera; this.track = track; this.canvas = canvas || null; this.world = world || null;
     this.mode = 'auto';
     this.focusNum = null;
     this.lockNum = null;   // 順位表タップで選んだ追従対象（nullで通常カメラ）
@@ -49,47 +51,76 @@ export class Director {
 
 
   _resetStandLook() {
-    // 決勝線(s=0)手前の中段スタンド。オフセットは world.js の観客席と一致
-    this.standS = -8;
-    this.standOff = 40.5;
-    this.standFov = 52;
+    // 決勝線手前・2列目（一段高い最前列寄り）。前方が見通せる立ち位置
+    this.standS = -16;
+    this.standOff = 31.2;
+    this.standFov = 56;
     this.standYaw = 0;
-    this.standPitch = -0.06;
+    this.standPitch = 0;
     this._standYaw0 = null;
+    this._standPitch0 = 0;
   }
   _standSeat() {
     const row = Math.max(0, Math.min(8, Math.round((this.standOff - 28.5) / 3)));
-    const y = 1.5 + row * 1.5 + 1.55; // 段の床＋目の高さ
+    const y = 1.5 + row * 1.5 + 1.65; // 段の床＋立位の目の高さ
     const p = this.track.pos(this.standS, this.standOff, this.tmp);
     return { x: p.x, y, z: p.z };
   }
+  _lookTarget() {
+    // 決勝線の少し先、車体の高さ。ホームストレッチとラインが画角に入る
+    const p = this.track.pos(6, 0, this.tmp2);
+    return { x: p.x, y: 2.35, z: p.z };
+  }
   _enterStands() {
     this._resetStandLook();
+    this.cam.near = STAND_NEAR;
     this._setFov(this.standFov);
     if (this.canvas) this.canvas.classList.add('look');
+    this._hideNearCrowd();
   }
   _leaveStands() {
     this._ptrs.clear(); this._pinch = 0;
-    this._setFov(DEFAULT_FOV);
+    this.world?.restoreCrowdHide?.();
+    this.cam.near = DEFAULT_NEAR;
+    this.cam.fov = DEFAULT_FOV;
+    this.cam.updateProjectionMatrix();
     if (this.canvas) this.canvas.classList.remove('look');
+  }
+  _hideNearCrowd() {
+    const seat = this._standSeat();
+    const tgt = this._lookTarget();
+    const fx = tgt.x - seat.x, fy = tgt.y - seat.y, fz = tgt.z - seat.z;
+    const len = Math.hypot(fx, fy, fz) || 1;
+    this.world?.hideCrowdNear?.(seat, {
+      radius: 4.2,
+      coneDist: 10,
+      coneCos: Math.cos(42 * Math.PI / 180),
+      forward: { x: fx / len, y: fy / len, z: fz / len },
+    });
   }
   _setFov(v) {
     this.standFov = Math.max(STAND_FOV_MIN, Math.min(STAND_FOV_MAX, v));
     if (this.mode === 'stands') {
       this.cam.fov = this.standFov;
+      this.cam.near = STAND_NEAR;
       this.cam.updateProjectionMatrix();
     } else {
       this.cam.fov = DEFAULT_FOV;
+      this.cam.near = DEFAULT_NEAR;
       this.cam.updateProjectionMatrix();
     }
   }
   _applyStands(P, L) {
     const seat = this._standSeat();
     P.set(seat.x, seat.y, seat.z);
-    const fin = this.track.pos(0, 0, this.tmp2);
-    if (this._standYaw0 == null) this._standYaw0 = Math.atan2(fin.x - seat.x, fin.z - seat.z);
+    const tgt = this._lookTarget();
+    if (this._standYaw0 == null) {
+      this._standYaw0 = Math.atan2(tgt.x - seat.x, tgt.z - seat.z);
+      const dist = Math.hypot(tgt.x - seat.x, tgt.z - seat.z);
+      this._standPitch0 = Math.atan2(tgt.y - seat.y, dist);
+    }
     const yaw = this._standYaw0 + this.standYaw;
-    const pitch = this.standPitch;
+    const pitch = this._standPitch0 + this.standPitch;
     const cy = Math.cos(pitch), sy = Math.sin(pitch);
     L.set(P.x + Math.sin(yaw) * cy * 80, P.y + sy * 80, P.z + Math.cos(yaw) * cy * 80);
   }

@@ -1,23 +1,23 @@
 // 競電 KEIDEN — メイン（ゲーム進行）
-import * as THREE from '../vendor/three.module.js?v=20261203-cam';
-import { COURSES, WEATHERS, wakuOf } from './data.js?v=20261203-cam';
-import { Track } from './track.js?v=20261203-cam';
-import { RaceSim } from './sim.js?v=20261203-cam';
-import { createRace } from './setup.js?v=20261203-cam';
-import { Pools, monteCarlo, ticketPayout, BET } from './betting.js?v=20261203-cam';
-import { buildWorld } from './world.js?v=20261203-cam';
-import { TrainView } from './trainModel.js?v=20261203-cam';
-import { Director } from './camera.js?v=20261203-cam';
-import { Commentator, RaceCaller } from './commentary.js?v=20261203-cam';
-import { Sfx } from './audio.js?v=20261203-cam';
-import { RNG } from './rng.js?v=20261203-cam';
-import { loadSave, newSave, writeSave, clearSave, yen } from './storage.js?v=20261203-cam';
-import { Paddock } from './ui/paddock.js?v=20261203-cam';
-import { Hud } from './ui/hud.js?v=20261203-cam';
-import { Results } from './ui/result.js?v=20261203-cam';
-import { Top5Ui } from './ui/top5.js?v=20261203-cam';
-import { WAKU } from './data.js?v=20261203-cam';
-import { generatePeriodRaces, simulateTop5Crowd, newPeriod, isSalesRace, isCurrentPeriod, deserializeEntrants, periodIsUsable, recordWinner, settlePeriod, userPayout, netFund, payoutPer100, TOP5_TAKEOUT } from './top5.js?v=20261203-cam';
+import * as THREE from '../vendor/three.module.js?v=20261203-stand';
+import { COURSES, WEATHERS, wakuOf } from './data.js?v=20261203-stand';
+import { Track } from './track.js?v=20261203-stand';
+import { RaceSim } from './sim.js?v=20261203-stand';
+import { createRace } from './setup.js?v=20261203-stand';
+import { Pools, monteCarlo, ticketPayout, BET } from './betting.js?v=20261203-stand';
+import { buildWorld } from './world.js?v=20261203-stand';
+import { TrainView } from './trainModel.js?v=20261203-stand';
+import { Director } from './camera.js?v=20261203-stand';
+import { Commentator, RaceCaller } from './commentary.js?v=20261203-stand';
+import { Sfx } from './audio.js?v=20261203-stand';
+import { RNG } from './rng.js?v=20261203-stand';
+import { loadSave, newSave, writeSave, clearSave, yen } from './storage.js?v=20261203-stand';
+import { Paddock } from './ui/paddock.js?v=20261203-stand';
+import { Hud } from './ui/hud.js?v=20261203-stand';
+import { Results } from './ui/result.js?v=20261203-stand';
+import { Top5Ui } from './ui/top5.js?v=20261203-stand';
+import { WAKU } from './data.js?v=20261203-stand';
+import { generatePeriodRaces, simulateTop5Crowd, newPeriod, isSalesRace, isCurrentPeriod, deserializeEntrants, periodIsUsable, recordWinner, settlePeriod, userPayout, netFund, payoutPer100, TOP5_TAKEOUT } from './top5.js?v=20261203-stand';
 
 const $ = (id) => document.getElementById(id);
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
@@ -66,6 +66,7 @@ class Game {
     this.showTitle();
     this.setupPreview();
     this.loop();
+    this.COURSES = COURSES;
     this.top5Math = { settlePeriod, userPayout, recordWinner, netFund, payoutPer100, TOP5_TAKEOUT };
     window.__keiden = this;
   }
@@ -326,7 +327,7 @@ class Game {
     }
     for (const t of this.tickets) this.pools.add(t.type, t.key, t.amount);
     this.totalBet = this.tickets.reduce((a, t) => a + t.amount, 0);
-    this.director = new Director(this.camera, this.track, $('c3d'));
+    this.director = new Director(this.camera, this.track, $('c3d'), this.world);
     const fav = this.tickets.length ? Number(this.tickets[0].key.split('-')[0]) : this.entrants.slice().sort((a, b) => this.mc.win[b.num - 1] - this.mc.win[a.num - 1])[0].num;
     this.director.setFocus(BET[this.tickets[0]?.type]?.unit === 'waku' ? this.entrants.find((e) => e.waku === fav)?.num : fav);
     this.comm.reset();
@@ -346,6 +347,52 @@ class Game {
       else { cd.textContent = '発車！'; this.sfx.fanfare(); setTimeout(() => cd.classList.add('hidden'), 700); this.state = 'race'; this.sfx.startRun(); this.sfx.horn(); }
     };
     setTimeout(tick, 1800);
+  }
+
+  // テスト用：指定コースの観客席から決勝線・終盤の通過を見せる
+  debugStandsView(courseId, opts = {}) {
+    const course = COURSES.find((c) => c.id === courseId);
+    if (!course) throw new Error('unknown course ' + courseId);
+    if (this.director && this.director.mode === 'stands') this.director._leaveStands();
+    const entrants = this.entrants;
+    this.loadCourse(course);
+    this.previewMode = false;
+    this.course = course;
+    if (entrants && entrants.length) {
+      this.entrants = entrants;
+      this.byNum = Object.fromEntries(this.entrants.map((e) => [e.num, e]));
+      const grip = this.weather?.grip ?? 1;
+      this.sim = new RaceSim(this.track, this.entrants, { laps: this.laps || 1, seed: this.seed || 1, grip });
+      const D = this.sim.D;
+      this.sim.trains.forEach((t, i) => {
+        t.s = D - 4 - i * 13;
+        t.v = 32;
+        t.finished = false;
+      });
+      this.sim.order = this.sim.trains.slice().sort((a, b) => b.s - a.s || a.num - b.num);
+      this.sim.order.forEach((tr, i) => { tr.rank = i + 1; });
+      this.sim.started = true;
+      this.timeScale = 0;
+      this.finishing = true;
+      this.views = this.entrants.map((e) => {
+        const v = new TrainView(e, WAKU[e.waku]);
+        v.setNight(this.world.theme.trainNight);
+        this.scene.add(v.group);
+        const tr = this.sim.trains.find((x) => x.num === e.num);
+        v.update(this.track, this.sim, tr);
+        return v;
+      });
+    }
+    this.director = new Director(this.camera, this.track, $('c3d'), this.world);
+    this.director.setMode('stands');
+    if (this.sim) { this.director.cut = true; this.director.update(0.2, this.sim); }
+    const ex = opts.excite != null ? opts.excite : 1;
+    this.world.setCrowdExcite?.(ex);
+    if (this.world.updateCrowd) { this.world.crowdExcite = ex; this.world.updateCrowd(); }
+    const focus = this.track.pos(0, 0);
+    this.world.update(focus);
+    this.renderer.render(this.scene, this.camera);
+    return { course: course.id, seat: this.director._standSeat(), hidden: this.world._crowdHidden };
   }
 
   // 電車 num がカメラにどれだけ近いか（0〜1）
