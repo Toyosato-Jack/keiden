@@ -1,23 +1,23 @@
 // 競電 KEIDEN — メイン（ゲーム進行）
-import * as THREE from '../vendor/three.module.js';
-import { COURSES, WEATHERS, wakuOf } from './data.js';
-import { Track } from './track.js';
-import { RaceSim } from './sim.js';
-import { createRace } from './setup.js';
-import { Pools, monteCarlo, ticketPayout, BET } from './betting.js';
-import { buildWorld } from './world.js';
-import { TrainView } from './trainModel.js';
-import { Director } from './camera.js';
-import { Commentator, RaceCaller } from './commentary.js';
-import { Sfx } from './audio.js';
-import { RNG } from './rng.js';
-import { loadSave, newSave, writeSave, clearSave, yen } from './storage.js';
-import { Paddock } from './ui/paddock.js';
-import { Hud } from './ui/hud.js';
-import { Results } from './ui/result.js';
-import { Top5Ui } from './ui/top5.js';
-import { WAKU } from './data.js';
-import { generatePeriodRaces, simulateTop5Crowd, newPeriod, isSalesRace, isCurrentPeriod, deserializeEntrants, recordWinner, settlePeriod, userPayout } from './top5.js';
+import * as THREE from '../vendor/three.module.js?v=20261203-select';
+import { COURSES, WEATHERS, wakuOf } from './data.js?v=20261203-select';
+import { Track } from './track.js?v=20261203-select';
+import { RaceSim } from './sim.js?v=20261203-select';
+import { createRace } from './setup.js?v=20261203-select';
+import { Pools, monteCarlo, ticketPayout, BET } from './betting.js?v=20261203-select';
+import { buildWorld } from './world.js?v=20261203-select';
+import { TrainView } from './trainModel.js?v=20261203-select';
+import { Director } from './camera.js?v=20261203-select';
+import { Commentator, RaceCaller } from './commentary.js?v=20261203-select';
+import { Sfx } from './audio.js?v=20261203-select';
+import { RNG } from './rng.js?v=20261203-select';
+import { loadSave, newSave, writeSave, clearSave, yen } from './storage.js?v=20261203-select';
+import { Paddock } from './ui/paddock.js?v=20261203-select';
+import { Hud } from './ui/hud.js?v=20261203-select';
+import { Results } from './ui/result.js?v=20261203-select';
+import { Top5Ui } from './ui/top5.js?v=20261203-select';
+import { WAKU } from './data.js?v=20261203-select';
+import { generatePeriodRaces, simulateTop5Crowd, newPeriod, isSalesRace, isCurrentPeriod, deserializeEntrants, periodIsUsable, recordWinner, settlePeriod, userPayout } from './top5.js?v=20261203-select';
 
 const $ = (id) => document.getElementById(id);
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
@@ -44,6 +44,7 @@ class Game {
     if (window.visualViewport) window.visualViewport.addEventListener('resize', onResize);
 
     const s = loadSave();
+    if (s && s.top5 && !periodIsUsable(s.top5)) s.top5 = null;
     this.isNew = !s;
     this.save = s || newSave();
     writeSave(this.save);
@@ -185,6 +186,7 @@ class Game {
 
   async ensureTop5(raceNo) {
     const s = this.save;
+    if (s.top5 && !periodIsUsable(s.top5)) { s.top5 = null; this.persist(); }
     if (isCurrentPeriod(s.top5, raceNo)) return s.top5;
     if (!isSalesRace(raceNo)) return null;
     $('loadingText').textContent = '今後5レースの番組を編成中…（TOP5）';
@@ -211,6 +213,7 @@ class Game {
   }
 
   async nextRace() {
+    try {
     const raceNo = this.save.raceNo + 1;
     const liveTop5 = isCurrentPeriod(this.save.top5, raceNo) && (this.save.top5.tickets || []).length;
     if (this.save.balance < 100 && !liveTop5) return this.gameOver();
@@ -220,24 +223,34 @@ class Game {
     $('loadingText').textContent = 'コースを準備中…';
     await nextFrame();
     await this.ensureTop5(raceNo);
-    const plan = isCurrentPeriod(this.save.top5, raceNo)
-      ? this.save.top5.races.find((r) => r.raceNo === raceNo)
+    let plan = isCurrentPeriod(this.save.top5, raceNo)
+      ? (this.save.top5.races || []).find((r) => r.raceNo === raceNo)
       : null;
     let course, laps, weather;
     if (plan) {
-      course = COURSES.find((c) => c.id === plan.courseId);
-      this.loadCourse(course);
-      this.previewMode = false;
-      this.raceNo = raceNo;
-      this.laps = laps = plan.laps;
-      this.weather = weather = WEATHERS.find((w) => w.id === plan.weatherId);
-      this.distance = plan.distance;
-      this.raceName = plan.raceName;
-      this.entrants = deserializeEntrants(plan.entrants);
-      this.byNum = Object.fromEntries(this.entrants.map((e) => [e.num, e]));
-      this.seed = plan.seed;
-      this.sim = new RaceSim(this.track, this.entrants, { laps, seed: this.seed, grip: weather.grip });
-    } else {
+      try {
+        course = COURSES.find((c) => c.id === plan.courseId);
+        weather = WEATHERS.find((w) => w.id === plan.weatherId);
+        if (!course || !weather) throw new Error('bad TOP5 plan');
+        this.entrants = deserializeEntrants(plan.entrants);
+        this.loadCourse(course);
+        this.previewMode = false;
+        this.raceNo = raceNo;
+        this.laps = laps = plan.laps;
+        this.weather = weather;
+        this.distance = plan.distance;
+        this.raceName = plan.raceName;
+        this.byNum = Object.fromEntries(this.entrants.map((e) => [e.num, e]));
+        this.seed = plan.seed;
+        this.sim = new RaceSim(this.track, this.entrants, { laps, seed: this.seed, grip: weather.grip });
+      } catch (e) {
+        console.warn('壊れたTOP5番組を破棄して通常レースに切替', e);
+        this.save.top5 = null;
+        this.persist();
+        plan = null;
+      }
+    }
+    if (!plan) {
       const rng = new RNG();
       const choices = COURSES.filter((c) => c.id !== this.save.lastCourse);
       course = rng.pick(choices);
@@ -280,7 +293,13 @@ class Game {
     this.state = 'paddock';
     this.show('scrPaddock');
     this.paddock.open();
-    this.top5ui.refresh();
+    try { this.top5ui.refresh(); } catch (e) { console.warn('TOP5表示をスキップ', e); }
+    } catch (e) {
+      console.error(e);
+      this.state = 'title';
+      this.show('scrTitle');
+      this.toast('レース準備に失敗しました。もう一度お試しください');
+    }
   }
 
   startRace() {

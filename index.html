@@ -8,7 +8,7 @@
 <meta property="og:title" content="競電 KEIDEN — 公営電車競走シミュレーター">
 <meta property="og:description" content="3Dの電車レースに賭ける！実況付きギャンブルシミュレーション">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🚃</text></svg>">
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/style.css?v=20261203-select">
 </head>
 <body>
 <canvas id="c3d"></canvas>
@@ -50,7 +50,7 @@
       <div class="panel pd-card">
         <div class="panel-head"><h2>出走表</h2><span id="pdMeta" class="meta"></span></div>
         <div class="table-wrap" id="raceCardWrap"><table id="raceCard" class="race-card"></table></div>
-        <div class="scroll-hint" id="cardScrollHint">↕ 左右・上下にスクロールして全車を表示</div>
+        <div class="scroll-hint" id="cardScrollHint">行をタップして選択／左右・上下にスクロール</div>
         <div class="legend">調子：↑絶好調 ↗好調 →普通 ↘不調 ↓絶不調　適性：◎得意 ○普通 △苦手　AI印：◎本命 ○対抗 ▲単穴 △連下</div>
       </div>
       <div class="pd-right"><div class="panel pd-bet">
@@ -61,7 +61,7 @@
         <div id="betTypes" class="bet-types"></div>
         <div id="betDesc" class="bet-desc"></div>
         <div id="markSheet" class="mark-sheet"></div>
-        <div class="scroll-hint">一覧はスクロールできます</div>
+        <div class="scroll-hint">マークまたは出走表の行をタップして選択</div>
         <div class="slip">
           <div class="slip-head">購入済みの電券 <span id="slipTotal"></span></div>
           <div id="slipList" class="slip-list"></div>
@@ -207,6 +207,6 @@
   </div>
   <div id="toast" class="toast"></div>
 </div>
-<script type="module" src="js/main.js"></script>
+<script type="module" src="js/main.js?v=20261203-select"></script>
 </body>
 </html>

@@ -1,12 +1,12 @@
 // TOP5 購入画面・進行表示
-import { yen } from '../storage.js';
-import { wakuBadge } from './paddock.js';
+import { yen } from '../storage.js?v=20261203-select';
+import { wakuBadge } from './paddock.js?v=20261203-select';
 import {
   TOP5_TAKEOUT, TOP5_UNIT, isSalesRace, legOf, favoriteNum, expandLegs, fillPartial,
   randomKeys, addPool, payoutPer100, payoutRange, ticketAlive, keyLegHits, formatKey, userPayout,
-} from '../top5.js';
-import { wakuOf, ROSTER } from '../data.js';
-import { RNG } from '../rng.js';
+} from '../top5.js?v=20261203-select';
+import { wakuOf, ROSTER } from '../data.js?v=20261203-select';
+import { RNG } from '../rng.js?v=20261203-select';
 
 const $ = (id) => document.getElementById(id);
 
@@ -40,13 +40,18 @@ export class Top5Ui {
       el.value = add === 0 ? 100 : Math.max(100, (+el.value || 0) + add);
       this.preview();
     }));
-    $('top5Races').addEventListener('click', (e) => {
+    this._tlock = 0;
+    const onTop5Mark = (e) => {
       const b = e.target.closest('.mk'); if (!b) return;
+      if (e.type === 'pointerdown') this._tlock = Date.now() + 450;
+      else if (Date.now() < this._tlock) { e.preventDefault(); return; }
       const c = +b.dataset.c, v = +b.dataset.v;
       if (this.cols[c].has(v)) this.cols[c].delete(v); else this.cols[c].add(v);
       b.classList.toggle('on', this.cols[c].has(v));
       this.preview();
-    });
+    };
+    $('top5Races').addEventListener('pointerdown', onTop5Mark);
+    $('top5Races').addEventListener('click', onTop5Mark);
     $('top5Extra').addEventListener('click', (e) => {
       const t = e.target;
       if (t.dataset.fill) { this.fill = t.dataset.fill; this.renderExtra(); this.preview(); }

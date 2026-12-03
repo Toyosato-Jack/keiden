@@ -6,8 +6,8 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: var(--font); overflow: hidden; }
 button { font-family: inherit; }
-#c3d { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
-#app { position: fixed; inset: 0; pointer-events: none; }
+#c3d { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; z-index: 0; pointer-events: none; }
+#app { position: fixed; inset: 0; z-index: 1; pointer-events: none; }
 #app > *:not(.toast) { pointer-events: auto; }
 .hidden { display: none !important; }
 
@@ -96,11 +96,15 @@ button { font-family: inherit; }
 .bet-desc { font-size: 12px; color: var(--sub); margin: 6px 0; }
 .mark-sheet { border: 1px solid var(--line); border-radius: 10px; overflow: auto; }
 .mark-sheet table { width: 100%; border-collapse: collapse; font-size: 13px; }
-.mark-sheet th { background: #0d1a3e; font-size: 11px; color: var(--sub); padding: 4px; position: sticky; top: 0; z-index: 1; }
+.mark-sheet th { background: #0d1a3e; font-size: 11px; color: var(--sub); padding: 4px; position: sticky; top: 0; z-index: 1; pointer-events: none; }
 .mark-sheet td { padding: 3px 5px; border-top: 1px solid rgba(255, 255, 255, 0.05); }
 .mark-sheet td.c { text-align: center; }
-.mk { width: 34px; height: 24px; border-radius: 6px; border: 1.5px solid rgba(255, 255, 255, 0.35); background: transparent; color: #fff; cursor: pointer; font-weight: 900; }
+.mk { scroll-margin-top: 28px; width: 34px; height: 24px; border-radius: 6px; border: 1.5px solid rgba(255, 255, 255, 0.35); background: transparent; color: #fff; cursor: pointer; font-weight: 900; }
 .mk.on { background: var(--accent); border-color: #ffb3c0; }
+.mk, .bet-types button, #btnBuy, #btnGo, .amount-btns button, #raceCard tr.sel-row { touch-action: manipulation; -webkit-tap-highlight-color: rgba(255, 212, 0, 0.28); }
+#raceCard tr.sel-row { cursor: pointer; }
+#raceCard tr.sel-row.on td { background: rgba(255, 212, 0, 0.16); }
+#raceCard tr.sel-row:active td { background: rgba(255, 212, 0, 0.28); }
 .amount-row { display: flex; align-items: center; gap: 6px; margin: 8px 0 4px; flex-wrap: wrap; font-size: 13px; }
 .amount-row input { width: 92px; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: rgba(0, 0, 0, 0.3); color: #fff; font-size: 15px; font-weight: 700; text-align: right; }
 .amount-btns { display: flex; gap: 4px; flex-wrap: wrap; }
@@ -187,17 +191,101 @@ button { font-family: inherit; }
 .toast.show { opacity: 1; }
 
 @media (max-width: 900px) {
+  /* 出走表が画面を占有してマークシートが固定バーの下に隠れるのを防ぐ。
+     カードと購入パネルで高さを分け、マークは常にバーより上に見えるようにする。 */
   #scrPaddock { overflow: hidden; }
-  .pd-grid { grid-template-columns: 1fr; grid-template-rows: auto; overflow-y: auto; display: flex; flex-direction: column; -webkit-overflow-scrolling: touch; touch-action: pan-y; overscroll-behavior: contain; }
-  .pd-grid > .panel, .pd-right { margin-bottom: 8px; max-height: none; flex: 0 0 auto; overflow: visible; }
-  .pd-right { display: flex; flex-direction: column; overflow: visible; }
-  .pd-card { min-height: 0; }
-  .pd-card .table-wrap { max-height: min(46vh, 420px); min-height: 160px; overflow: auto; -webkit-overflow-scrolling: touch; touch-action: pan-x pan-y; }
-  .mark-sheet { max-height: min(40vh, 340px); min-height: 140px; }
-  .bet-actions { position: fixed; left: 0; right: 0; bottom: 0; background: rgba(10, 20, 48, 0.96); padding: 8px 12px calc(10px + env(safe-area-inset-bottom, 0px)); margin: 0; box-shadow: 0 -8px 20px rgba(3, 8, 24, 0.55); z-index: 16; border-top: 1px solid var(--line); }
-  .pd-bet { padding-bottom: 8px; }
-  .pd-grid { padding-bottom: 200px; } /* 固定した購入・発車バーの下に内容が隠れないようにする */
-  .pd-odds { max-height: 50vh; }
+  .pd-grid {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+    overscroll-behavior: contain;
+    padding-bottom: 124px;
+    gap: 6px;
+  }
+  .pd-grid > .panel, .pd-right { margin-bottom: 0; }
+  .pd-card {
+    flex: 0 1 30%;
+    min-height: 0;
+    max-height: 30%;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .pd-card .table-wrap {
+    flex: 1 1 auto;
+    min-height: 88px;
+    max-height: none;
+    overflow: auto;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-x pan-y;
+  }
+  .pd-card .legend { display: none; }
+  .pd-right {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .pd-bet {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    padding-bottom: 0;
+  }
+  .pd-bet .panel-head,
+  .pd-bet #betTypes,
+  .pd-bet .bet-desc,
+  .pd-bet #top5Track { flex-shrink: 0; }
+  .pd-bet .panel-head .meta { display: none; }
+  .bet-types button { padding: 5px 0; font-size: 12px; }
+  .bet-desc { margin: 4px 0; font-size: 11px; }
+  #scrPaddock #top5Track { max-height: 28px; overflow: hidden; padding: 3px 8px; margin: 0 0 4px; }
+  .mark-sheet {
+    flex: 1 1 auto;
+    min-height: 140px;
+    max-height: none;
+    overflow: auto;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+  }
+  .pd-bet .slip { flex: 0 0 auto; min-height: 48px; max-height: 64px; overflow: auto; margin: 4px 0 0; }
+  .pd-bet > .scroll-hint { display: none; }
+  .pd-odds { display: none; }
+  .bet-actions {
+    position: fixed;
+    left: 0; right: 0; bottom: 0;
+    z-index: 16;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 8px;
+    padding: 6px 10px calc(6px + env(safe-area-inset-bottom, 0px));
+    margin: 0;
+    border-radius: 0;
+    background: rgba(10, 20, 48, 0.96);
+    box-shadow: 0 -8px 20px rgba(3, 8, 24, 0.55);
+    border-top: 1px solid var(--line);
+  }
+  .bet-actions .amount-row { margin: 0; flex-wrap: nowrap; }
+  .bet-actions .amount-row input { width: 64px; padding: 4px 6px; }
+  .bet-actions .amount-btns { flex-wrap: nowrap; overflow-x: auto; }
+  .bet-actions .amount-btns button { padding: 4px 6px; font-size: 11px; }
+  .bet-actions .bet-preview { flex-basis: 100%; margin: 0; min-height: 0; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bet-actions #btnBuy,
+  .bet-actions #btnGo,
+  .bet-actions #btnGo.btn.big {
+    width: auto;
+    flex: 1 1 120px;
+    padding: 8px 14px;
+    font-size: 15px;
+  }
   .rank-board { width: 180px; font-size: 11px; }
   #minimap { width: 130px; height: 130px; }
   .my-tickets { top: 146px; width: 150px; }
@@ -276,7 +364,7 @@ button { font-family: inherit; }
     overflow: hidden;
     gap: 6px;
     inset: 6px;
-    padding-bottom: 78px; /* コンパクトな固定バーの分 */
+    padding-bottom: 124px; /* コンパクトな固定バーの分 */
     flex: none;
   }
   .pd-card {
@@ -310,12 +398,34 @@ button { font-family: inherit; }
     display: flex;
     flex-direction: column;
   }
-  .pd-bet { flex: 1 1 auto; min-height: 0; overflow: auto; -webkit-overflow-scrolling: touch; }
-  .mark-sheet {
-    max-height: none !important;
-    min-height: 0 !important;
-    overflow: auto;
+  .pd-bet {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    -webkit-overflow-scrolling: touch;
   }
+  .pd-bet .panel-head,
+  .pd-bet #betTypes,
+  .pd-bet .bet-desc,
+  .pd-bet #top5Track { flex-shrink: 0; }
+  .pd-bet .panel-head .meta { display: none; }
+  .bet-types { gap: 3px; }
+  .bet-types button { padding: 3px 0; font-size: 11px; }
+  .bet-desc { margin: 2px 0; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* 短い画面では進行バーを畳み、マークシートの高さを確保（TOP5ボタンは残す） */
+  #scrPaddock #top5Track { display: none !important; }
+  .mark-sheet {
+    flex: 1 1 auto;
+    max-height: none !important;
+    min-height: 88px !important;
+    overflow: auto;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+  }
+  .pd-bet .slip { flex: 0 0 auto; max-height: 52px; overflow: auto; min-height: 40px; margin: 4px 0 0; }
+  .pd-bet > .scroll-hint { display: none; }
   /* 横短画面ではオッズ板を畳んで一覧の高さを確保（パドック内は2カラム優先） */
   .pd-odds { display: none; }
   .bet-actions {
@@ -373,4 +483,13 @@ button { font-family: inherit; }
   .cam-btns button, .speed-btns button { padding: 4px 7px; font-size: 11px; }
   .cam-label { bottom: 44px; }
   .countdown { font-size: min(100px, 22vh); }
+}
+
+
+@media (max-height: 400px) {
+  .pd-grid { padding-bottom: 112px !important; }
+  .bet-desc { display: none; }
+  .pd-bet .slip { max-height: 40px; }
+  .mark-sheet { min-height: 64px !important; }
+  .bet-types button { padding: 2px 0; font-size: 11px; }
 }

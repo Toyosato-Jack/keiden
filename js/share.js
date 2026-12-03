@@ -1,8 +1,8 @@
 // SNS共有：結果画像の生成・共有テキスト
-import { WAKU } from './data.js';
-import { FONT } from './textures.js';
-import { BET, keyLabel } from './betting.js';
-import { yen } from './storage.js';
+import { WAKU } from './data.js?v=20261203-select';
+import { FONT } from './textures.js?v=20261203-select';
+import { BET, keyLabel } from './betting.js?v=20261203-select';
+import { yen } from './storage.js?v=20261203-select';
 
 export function shareText(r) {
   const top = r.order.slice(0, 3).join('-');

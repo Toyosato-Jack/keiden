@@ -1,6 +1,6 @@
 // カメラワーク：オート（中継風）・先頭追従・追走・サイド中継・俯瞰・運転席
-import * as THREE from '../vendor/three.module.js';
-import { TRAIN_LEN } from './sim.js';
+import * as THREE from '../vendor/three.module.js?v=20261203-select';
+import { TRAIN_LEN } from './sim.js?v=20261203-select';
 
 export const CAM_MODES = [
   { id: 'auto', name: 'オート' },

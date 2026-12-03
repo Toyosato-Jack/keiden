@@ -1,8 +1,8 @@
 // TOP5（WIN5風）：これから行われる5レースの1着を当てる独自プール
-import { COURSES, WEATHERS, ROSTER } from './data.js';
-import { Track } from './track.js';
-import { createRace } from './setup.js';
-import { RNG } from './rng.js';
+import { COURSES, WEATHERS, ROSTER } from './data.js?v=20261203-select';
+import { Track } from './track.js?v=20261203-select';
+import { createRace } from './setup.js?v=20261203-select';
+import { RNG } from './rng.js?v=20261203-select';
 
 export const TOP5_LEGS = 5;
 export const TOP5_TAKEOUT = 0.3;
@@ -30,11 +30,30 @@ export function serializeEntrant(e) {
   };
 }
 export function deserializeEntrants(list) {
+  if (!Array.isArray(list) || list.length < 2) throw new Error('bad field');
   return list.map((e) => {
+    if (!e || e.defId == null || e.num == null) throw new Error('bad entrant');
     const def = ROSTER.find((d) => d.id === e.defId);
     if (!def) throw new Error('unknown train ' + e.defId);
-    return { num: e.num, waku: e.waku, def, cond: e.cond, aff: e.aff, condFactor: e.condFactor, affFactor: e.affFactor, stops: e.stops.slice(), tt: e.tt, history: (e.history || []).slice() };
+    return { num: e.num, waku: e.waku, def, cond: e.cond, aff: e.aff, condFactor: e.condFactor, affFactor: e.affFactor, stops: Array.isArray(e.stops) ? e.stops.slice() : [], tt: e.tt, history: (e.history || []).slice() };
   });
+}
+
+/** 保存されたTOP5番組が現行データで復元できるか。壊れていたら呼び出し側で破棄する。 */
+export function periodIsUsable(state) {
+  if (!state || typeof state !== 'object') return false;
+  if (typeof state.periodStart !== 'number' || !Number.isFinite(state.periodStart)) return false;
+  if (!Array.isArray(state.races) || state.races.length !== 5) return false;
+  try {
+    for (const r of state.races) {
+      if (!r || !r.courseId || !Array.isArray(r.entrants)) return false;
+      deserializeEntrants(r.entrants);
+    }
+    if (state.tickets != null && !Array.isArray(state.tickets)) return false;
+    return true;
+  } catch (e) {
+    return false;
+  }
 }
 
 // 基準タイムから簡易の勝率（発売時点の目安。本レースの単勝オッズとは別）

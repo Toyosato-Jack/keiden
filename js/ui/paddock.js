@@ -1,7 +1,7 @@
 // パドック画面：出走表・マークシート・購入済み電券・オッズ板
-import { WAKU } from '../data.js';
-import { BET, BET_TYPES, expandSelection, keyLabel } from '../betting.js';
-import { yen } from '../storage.js';
+import { WAKU } from '../data.js?v=20261203-select';
+import { BET, BET_TYPES, expandSelection, keyLabel } from '../betting.js?v=20261203-select';
+import { yen } from '../storage.js?v=20261203-select';
 
 const $ = (id) => document.getElementById(id);
 export const wakuBadge = (num, wakuOf, cls = 'num') => { const w = WAKU[wakuOf(num)]; return `<span class="${cls}" style="background:${w.color};color:${w.text}">${num}</span>`; };
@@ -20,19 +20,68 @@ export class Paddock {
       el.value = add === 0 ? 100 : Math.max(100, (+el.value || 0) + add);
       this.preview();
     }));
-    $('btnBuy').addEventListener('click', () => this.buy());
-    $('betTypes').innerHTML = BET_TYPES.map((b) => `<button data-t="${b.id}">${b.name}</button>`).join('');
-    $('betTypes').addEventListener('click', (e) => { const t = e.target.dataset.t; if (t) this.setType(t); });
-    $('oddsTabs').innerHTML = BET_TYPES.filter((b) => b.id !== 'tan' && b.id !== 'fuku').map((b) => `<button data-t="${b.id}">${b.name}</button>`).join('');
-    $('oddsTabs').addEventListener('click', (e) => { const t = e.target.dataset.t; if (t) { this.oddsTab = t; this.renderOdds(); } });
-    $('markSheet').addEventListener('click', (e) => {
-      const b = e.target.closest('.mk'); if (!b) return;
-      const c = +b.dataset.c, v = +b.dataset.v;
-      if (this.cols[c].has(v)) this.cols[c].delete(v); else this.cols[c].add(v);
-      b.classList.toggle('on');
-      this.preview();
+    this._bindTap($('btnBuy'), () => this.buy());
+    $('betTypes').innerHTML = BET_TYPES.map((b) => `<button type="button" data-t="${b.id}">${b.name}</button>`).join('');
+    this._bindTap($('betTypes'), (e) => {
+      const t = e.target.closest('button')?.dataset.t;
+      if (t) this.setType(t);
     });
+    $('oddsTabs').innerHTML = BET_TYPES.filter((b) => b.id !== 'tan' && b.id !== 'fuku').map((b) => `<button type="button" data-t="${b.id}">${b.name}</button>`).join('');
+    $('oddsTabs').addEventListener('click', (e) => { const t = e.target.closest('button')?.dataset.t; if (t) { this.oddsTab = t; this.renderOdds(); } });
+    this._bindTap($('markSheet'), (e) => this.onMark(e));
+    this._bindTap($('raceCard'), (e) => this.onCard(e));
     $('markSheet').addEventListener('dblclick', (e) => e.preventDefault());
+  }
+
+  /* click はマウス・タッチ（tap）・キーボードをカバーする。
+     pointerdown と併用すると一部環境で二重トグルして未選択に戻るため使わない。 */
+  _bindTap(el, handler) {
+    el.addEventListener('click', (e) => {
+      if (el.disabled) return;
+      handler(e);
+    });
+  }
+
+  colCount() {
+    const b = BET[this.type];
+    return b.k === 1 || !b.ordered ? 1 : b.k;
+  }
+
+  onMark(e) {
+    const b = e.target.closest('.mk'); if (!b) return;
+    const c = +b.dataset.c, v = +b.dataset.v;
+    if (this.cols[c].has(v)) this.cols[c].delete(v); else this.cols[c].add(v);
+    b.classList.toggle('on', this.cols[c].has(v));
+    this.syncCardSel();
+    this.preview();
+  }
+
+  onCard(e) {
+    const tr = e.target.closest('tr[data-num]');
+    if (!tr) return;
+    const typ = BET[this.type];
+    const v = typ.unit === 'waku' ? +tr.dataset.waku : +tr.dataset.num;
+    const n = this.colCount();
+    const already = this.cols.slice(0, n).some((c) => c.has(v));
+    if (already) {
+      for (let c = 0; c < n; c++) this.cols[c].delete(v);
+    } else {
+      this.cols[0].add(v);
+    }
+    this.renderSheet();
+    this.syncCardSel();
+    this.preview();
+  }
+
+  syncCardSel() {
+    const typ = BET[this.type];
+    const n = this.colCount();
+    const card = $('raceCard');
+    if (!card) return;
+    card.querySelectorAll('tr[data-num]').forEach((tr) => {
+      const v = typ.unit === 'waku' ? +tr.dataset.waku : +tr.dataset.num;
+      tr.classList.toggle('on', this.cols.slice(0, n).some((c) => c.has(v)));
+    });
   }
 
   open() {
@@ -44,6 +93,7 @@ export class Paddock {
     const P = this.g.pools;
     $('bettorCount').textContent = P.bettors.toLocaleString('ja-JP');
     $('poolTotal').textContent = yen(P.grandTotal());
+    this.syncCardSel();
   }
 
   renderCard() {
@@ -60,7 +110,7 @@ export class Paddock {
       const odds = P.odds('tan', String(e.num));
       const rank = tanRank[String(e.num)];
       const hist = (e.history || []).slice(-3).reverse().join('-') || '初';
-      h += `<tr>
+      h += `<tr class="sel-row" data-num="${e.num}" data-waku="${e.waku}">
         <td><span class="waku" style="background:${w.color};color:${w.text}">${e.waku}</span></td>
         <td>${wakuBadge(e.num, wakuOf)}</td>
         <td class="mark">${marks[e.num] || ''}</td>
@@ -90,6 +140,7 @@ export class Paddock {
     const mode = b.k === 1 ? '選んだ電車それぞれを1点ずつ購入' : b.ordered ? 'フォーメーション：各着順の候補をマーク' : 'ボックス：マークした中の全組合せを購入';
     $('betDesc').textContent = `${b.name}：${b.desc}（${mode}）`;
     this.renderSheet();
+    this.syncCardSel();
     this.preview();
   }
 
@@ -102,7 +153,7 @@ export class Paddock {
         const ents = g.entrants.filter((e) => e.waku === w);
         if (!ents.length) continue;
         const W = WAKU[w];
-        h += `<tr><td class="c"><span class="waku" style="background:${W.color};color:${W.text}">${w}</span></td><td>${ents.map((e) => `${e.num} ${e.def.name}`).join(' / ')}</td><td class="c"><button class="mk" data-c="0" data-v="${w}">${w}</button></td></tr>`;
+        h += `<tr><td class="c"><span class="waku" style="background:${W.color};color:${W.text}">${w}</span></td><td>${ents.map((e) => `${e.num} ${e.def.name}`).join(' / ')}</td><td class="c"><button type="button" class="mk${this.cols[0].has(w) ? ' on' : ''}" data-c="0" data-v="${w}">${w}</button></td></tr>`;
       }
     } else {
       const cols = b.k === 1 || !b.ordered ? 1 : b.k;
@@ -110,7 +161,7 @@ export class Paddock {
       h += `<tr><th>番</th><th style="text-align:left">電車</th>${heads.map((x) => `<th>${x}</th>`).join('')}</tr>`;
       for (const e of g.entrants) {
         h += `<tr><td class="c">${wakuBadge(e.num, g.wakuOf)}</td><td>${e.def.name}</td>`;
-        for (let c = 0; c < cols; c++) h += `<td class="c"><button class="mk" data-c="${c}" data-v="${e.num}">${e.num}</button></td>`;
+        for (let c = 0; c < cols; c++) h += `<td class="c"><button type="button" class="mk${this.cols[c].has(e.num) ? ' on' : ''}" data-c="${c}" data-v="${e.num}">${e.num}</button></td>`;
         h += '</tr>';
       }
     }
@@ -150,7 +201,7 @@ export class Paddock {
     this.g.sfx.coin();
     this.g.toast(`${BET[this.type].name} ${ks.length}点 ${yen(total)} を購入しました`);
     this.cols = [new Set(), new Set(), new Set()];
-    this.renderSheet(); this.preview(); this.renderSlip();
+    this.renderSheet(); this.syncCardSel(); this.preview(); this.renderSlip();
   }
 
   renderSlip() {
