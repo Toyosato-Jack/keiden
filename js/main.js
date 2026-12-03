@@ -38,7 +38,10 @@ class Game {
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(55, 1, 0.5, 9000);
     this.resize();
-    window.addEventListener('resize', () => this.resize());
+    const onResize = () => this.resize();
+    window.addEventListener('resize', onResize);
+    window.addEventListener('orientationchange', () => setTimeout(onResize, 150));
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', onResize);
 
     const s = loadSave();
     this.isNew = !s;
