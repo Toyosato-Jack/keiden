@@ -1,23 +1,23 @@
 // 競電 KEIDEN — メイン（ゲーム進行）
-import * as THREE from '../vendor/three.module.js?v=20261203-hidetrack';
-import { COURSES, WEATHERS, wakuOf } from './data.js?v=20261203-hidetrack';
-import { Track } from './track.js?v=20261203-hidetrack';
-import { RaceSim } from './sim.js?v=20261203-hidetrack';
-import { createRace } from './setup.js?v=20261203-hidetrack';
-import { Pools, monteCarlo, ticketPayout, BET } from './betting.js?v=20261203-hidetrack';
-import { buildWorld } from './world.js?v=20261203-hidetrack';
-import { TrainView } from './trainModel.js?v=20261203-hidetrack';
-import { Director } from './camera.js?v=20261203-hidetrack';
-import { Commentator, RaceCaller } from './commentary.js?v=20261203-hidetrack';
-import { Sfx } from './audio.js?v=20261203-hidetrack';
-import { RNG } from './rng.js?v=20261203-hidetrack';
-import { loadSave, newSave, writeSave, clearSave, yen } from './storage.js?v=20261203-hidetrack';
-import { Paddock } from './ui/paddock.js?v=20261203-hidetrack';
-import { Hud } from './ui/hud.js?v=20261203-hidetrack';
-import { Results } from './ui/result.js?v=20261203-hidetrack';
-import { Top5Ui } from './ui/top5.js?v=20261203-hidetrack';
-import { WAKU } from './data.js?v=20261203-hidetrack';
-import { generatePeriodRaces, simulateTop5Crowd, newPeriod, isSalesRace, isCurrentPeriod, deserializeEntrants, periodIsUsable, recordWinner, settlePeriod, userPayout } from './top5.js?v=20261203-hidetrack';
+import * as THREE from '../vendor/three.module.js?v=20261203-cam';
+import { COURSES, WEATHERS, wakuOf } from './data.js?v=20261203-cam';
+import { Track } from './track.js?v=20261203-cam';
+import { RaceSim } from './sim.js?v=20261203-cam';
+import { createRace } from './setup.js?v=20261203-cam';
+import { Pools, monteCarlo, ticketPayout, BET } from './betting.js?v=20261203-cam';
+import { buildWorld } from './world.js?v=20261203-cam';
+import { TrainView } from './trainModel.js?v=20261203-cam';
+import { Director } from './camera.js?v=20261203-cam';
+import { Commentator, RaceCaller } from './commentary.js?v=20261203-cam';
+import { Sfx } from './audio.js?v=20261203-cam';
+import { RNG } from './rng.js?v=20261203-cam';
+import { loadSave, newSave, writeSave, clearSave, yen } from './storage.js?v=20261203-cam';
+import { Paddock } from './ui/paddock.js?v=20261203-cam';
+import { Hud } from './ui/hud.js?v=20261203-cam';
+import { Results } from './ui/result.js?v=20261203-cam';
+import { Top5Ui } from './ui/top5.js?v=20261203-cam';
+import { WAKU } from './data.js?v=20261203-cam';
+import { generatePeriodRaces, simulateTop5Crowd, newPeriod, isSalesRace, isCurrentPeriod, deserializeEntrants, periodIsUsable, recordWinner, settlePeriod, userPayout, netFund, payoutPer100, TOP5_TAKEOUT } from './top5.js?v=20261203-cam';
 
 const $ = (id) => document.getElementById(id);
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
@@ -66,6 +66,7 @@ class Game {
     this.showTitle();
     this.setupPreview();
     this.loop();
+    this.top5Math = { settlePeriod, userPayout, recordWinner, netFund, payoutPer100, TOP5_TAKEOUT };
     window.__keiden = this;
   }
 
@@ -108,10 +109,22 @@ class Game {
     $('btnSkip').addEventListener('click', () => { if (this.state === 'race' || this.state === 'countdown') this.skipRace(); });
     $('btnRestart').addEventListener('click', () => { this.save = newSave(); writeSave(this.save); this.isNew = true; this.updateTopbar(); this.showTitle(); });
     window.addEventListener('keydown', (e) => {
-      if (this.state !== 'race') return;
-      const map = { 1: 'auto', 2: 'leader', 3: 'chase', 4: 'tv', 5: 'aerial', 6: 'cab' };
+      if (this.state !== 'race' && this.state !== 'countdown') return;
+      const map = { 1: 'auto', 2: 'leader', 3: 'chase', 4: 'tv', 5: 'aerial', 6: 'cab', 7: 'stands', g: 'stands', G: 'stands' };
       if (map[e.key]) { this.director.setLock(null); this.director.setMode(map[e.key]); this.hud.syncCam(); }
     });
+    const lookIgnore = (el) => !!(el && el.closest && el.closest('button, input, a, select, textarea, .rank-board, .hud-controls, .speed-btns, .cam-btns, #minimap, #menu, #myTickets'));
+    window.addEventListener('pointerdown', (e) => {
+      if (lookIgnore(e.target)) return;
+      if (this.director?.onLookDown(e)) e.preventDefault();
+    });
+    window.addEventListener('pointermove', (e) => { this.director?.onLookMove(e); });
+    window.addEventListener('pointerup', (e) => { this.director?.onLookUp(e); });
+    window.addEventListener('pointercancel', (e) => { this.director?.onLookUp(e); });
+    window.addEventListener('wheel', (e) => {
+      if (lookIgnore(e.target)) return;
+      if (this.director?.onLookWheel(e)) e.preventDefault();
+    }, { passive: false });
   }
 
   unlockSpeech() {
@@ -313,7 +326,7 @@ class Game {
     }
     for (const t of this.tickets) this.pools.add(t.type, t.key, t.amount);
     this.totalBet = this.tickets.reduce((a, t) => a + t.amount, 0);
-    this.director = new Director(this.camera, this.track);
+    this.director = new Director(this.camera, this.track, $('c3d'));
     const fav = this.tickets.length ? Number(this.tickets[0].key.split('-')[0]) : this.entrants.slice().sort((a, b) => this.mc.win[b.num - 1] - this.mc.win[a.num - 1])[0].num;
     this.director.setFocus(BET[this.tickets[0]?.type]?.unit === 'waku' ? this.entrants.find((e) => e.waku === fav)?.num : fav);
     this.comm.reset();
@@ -367,6 +380,7 @@ class Game {
   finishRace() {
     if (this.state === 'result') return;
     this.state = 'result';
+    if (this.director && this.director.mode === 'stands') this.director._leaveStands();
     this.sfx.stopRun(); this.sfx.setCheer(0);
     this.world.setCrowdExcite?.(0.35);
     if (!this.sim.done) { this.sim.recordEvents = false; this.sim.runToEnd(0.1, 900); }

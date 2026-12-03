@@ -1,8 +1,8 @@
 // TOP5（WIN5風）：これから行われる5レースの1着を当てる独自プール
-import { COURSES, WEATHERS, ROSTER } from './data.js?v=20261203-hidetrack';
-import { Track } from './track.js?v=20261203-hidetrack';
-import { createRace } from './setup.js?v=20261203-hidetrack';
-import { RNG } from './rng.js?v=20261203-hidetrack';
+import { COURSES, WEATHERS, ROSTER } from './data.js?v=20261203-cam';
+import { Track } from './track.js?v=20261203-cam';
+import { createRace } from './setup.js?v=20261203-cam';
+import { RNG } from './rng.js?v=20261203-cam';
 
 export const TOP5_LEGS = 5;
 export const TOP5_TAKEOUT = 0.3;
@@ -217,11 +217,12 @@ export function settlePeriod(state) {
   const winningKey = state.winners.join('-');
   const stake = state.pool[winningKey] || 0;
   const net = netFund(state, 0);
+  const hitTickets = Math.round(stake / 100); // 100円=1票（投票単位）
   if (stake > 0) {
     const per = Math.max(100, Math.floor((net / stake) * 100 / 10) * 10);
-    state.result = { winningKey, payoutPer100: per, carryOut: 0, hit: true, net, stake };
+    state.result = { winningKey, payoutPer100: per, carryOut: 0, hit: true, hitTickets, net, stake };
   } else {
-    state.result = { winningKey, payoutPer100: 0, carryOut: Math.floor(net), hit: false, net, stake: 0 };
+    state.result = { winningKey, payoutPer100: 0, carryOut: Math.floor(net), hit: false, hitTickets: 0, net, stake: 0 };
   }
   state.settled = true;
   return state.result;

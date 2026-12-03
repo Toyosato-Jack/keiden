@@ -7,6 +7,8 @@
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: var(--font); overflow: hidden; }
 button { font-family: inherit; }
 #c3d { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; z-index: 0; pointer-events: none; }
+#c3d.look { pointer-events: auto; touch-action: none; cursor: grab; }
+#c3d.look:active { cursor: grabbing; }
 #app { position: fixed; inset: 0; z-index: 1; pointer-events: none; }
 #app > *:not(.toast) { pointer-events: auto; }
 .hidden { display: none !important; }
@@ -64,6 +66,7 @@ button { font-family: inherit; }
 .pd-right { grid-column: 2; grid-row: 1 / span 2; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
 .pd-bet { flex: 1; min-height: 0; overflow-y: auto; }
 .pd-odds { grid-column: 1; grid-row: 2; }
+.bet-bar-btns { display: contents; }
 .bet-actions { flex-shrink: 0; padding: 10px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; margin-top: 8px; }
 .table-wrap { overflow: auto; flex: 1; min-height: 0; -webkit-overflow-scrolling: touch; touch-action: pan-x pan-y; overscroll-behavior: contain; }
 .scroll-hint { font-size: 10px; color: var(--sub); text-align: center; padding: 3px 0 0; flex-shrink: 0; }
@@ -441,13 +444,23 @@ button { font-family: inherit; }
   .bet-actions .amount-row { margin: 0; }
   .bet-actions .amount-row input { width: 72px; padding: 4px 6px; }
   .bet-actions .bet-preview { flex-basis: 100%; margin: 0; min-height: 0; font-size: 12px; }
+  .bet-actions .bet-bar-btns {
+    display: flex;
+    flex: 1 1 100%;
+    width: 100%;
+    gap: 8px;
+    align-items: stretch;
+  }
   .bet-actions #btnBuy,
   .bet-actions #btnGo,
   .bet-actions #btnGo.btn.big {
+    flex: 1 1 0;
     width: auto;
-    flex: 1 1 120px;
+    min-width: 0;
+    max-width: none;
     padding: 8px 14px;
     font-size: 15px;
+    box-sizing: border-box;
   }
   .panel-head { margin-bottom: 4px; }
   .panel-head h2 { font-size: 15px; }
@@ -475,7 +488,7 @@ button { font-family: inherit; }
     gap: 6px;
   }
   .cam-btns, .speed-btns { flex-shrink: 0; padding: 3px; }
-  .cam-btns button, .speed-btns button { padding: 4px 7px; font-size: 11px; }
+  .cam-btns button, .speed-btns button { padding: 4px 5px; font-size: 10px; white-space: nowrap; }
   .cam-label { bottom: 44px; }
   .countdown { font-size: min(100px, 22vh); }
 }

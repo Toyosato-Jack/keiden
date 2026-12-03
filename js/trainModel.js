@@ -1,8 +1,8 @@
 // 電車の3Dモデル（車体断面の押し出し＋先頭形状・台車・パンタグラフ等）
-import * as THREE from '../vendor/three.module.js?v=20261203-hidetrack';
-import { mergeGeometries, boxAt } from './geom.js?v=20261203-hidetrack';
-import { numberTex, headmarkTex, FONT, toTex } from './textures.js?v=20261203-hidetrack';
-import { CAR_LEN, CAR_GAP, N_CARS } from './sim.js?v=20261203-hidetrack';
+import * as THREE from '../vendor/three.module.js?v=20261203-cam';
+import { mergeGeometries, boxAt } from './geom.js?v=20261203-cam';
+import { numberTex, headmarkTex, FONT, toTex } from './textures.js?v=20261203-cam';
+import { CAR_LEN, CAR_GAP, N_CARS } from './sim.js?v=20261203-cam';
 
 const FLOOR = 1.15;
 export const RAIL_TOP = 0.62;

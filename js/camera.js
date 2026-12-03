@@ -1,6 +1,6 @@
 // カメラワーク：オート（中継風）・先頭追従・追走・サイド中継・俯瞰・運転席
-import * as THREE from '../vendor/three.module.js?v=20261203-hidetrack';
-import { TRAIN_LEN } from './sim.js?v=20261203-hidetrack';
+import * as THREE from '../vendor/three.module.js?v=20261203-cam';
+import { TRAIN_LEN } from './sim.js?v=20261203-cam';
 
 export const CAM_MODES = [
   { id: 'auto', name: 'オート' },
@@ -9,11 +9,18 @@ export const CAM_MODES = [
   { id: 'tv', name: '中継' },
   { id: 'aerial', name: '俯瞰' },
   { id: 'cab', name: '運転席' },
+  { id: 'stands', name: '観客席' },
 ];
+const DEFAULT_FOV = 55;
+const STAND_YAW_LIM = 1.25;
+const STAND_PITCH_MIN = -0.5;
+const STAND_PITCH_MAX = 0.55;
+const STAND_FOV_MIN = 28;
+const STAND_FOV_MAX = 72;
 
 export class Director {
-  constructor(camera, track) {
-    this.cam = camera; this.track = track;
+  constructor(camera, track, canvas) {
+    this.cam = camera; this.track = track; this.canvas = canvas || null;
     this.mode = 'auto';
     this.focusNum = null;
     this.lockNum = null;   // 順位表タップで選んだ追従対象（nullで通常カメラ）
@@ -23,14 +30,106 @@ export class Director {
     this.current = 'tv';
     this.tmp = {}; this.tmp2 = {};
     this.inTunnel = 0;
+    this._ptrs = new Map();
+    this._pinch = 0;
+    this._resetStandLook();
   }
-  setMode(m) { this.mode = m; this.cut = true; this.autoT = 0; }
+  setMode(m) {
+    const prev = this.mode;
+    this.mode = m; this.cut = true; this.autoT = 0;
+    if (m === 'stands' && prev !== 'stands') this._enterStands();
+    else if (m !== 'stands' && prev === 'stands') this._leaveStands();
+  }
   setFocus(n) { this.focusNum = n; this.cut = true; }
   // 同じ番号をもう一度指定すると解除。戻り値：現在のロック対象
   toggleLock(n) { this.lockNum = this.lockNum === n ? null : n; this.cut = true; return this.lockNum; }
   setLock(n) { if (this.lockNum !== n) { this.lockNum = n; this.cut = true; } }
 
   _p(s, off, y, out) { const p = this.track.pos(s, off, this.tmp); out.set(p.x, y, p.z); return out; }
+
+
+  _resetStandLook() {
+    // 決勝線(s=0)手前の中段スタンド。オフセットは world.js の観客席と一致
+    this.standS = -8;
+    this.standOff = 40.5;
+    this.standFov = 52;
+    this.standYaw = 0;
+    this.standPitch = -0.06;
+    this._standYaw0 = null;
+  }
+  _standSeat() {
+    const row = Math.max(0, Math.min(8, Math.round((this.standOff - 28.5) / 3)));
+    const y = 1.5 + row * 1.5 + 1.55; // 段の床＋目の高さ
+    const p = this.track.pos(this.standS, this.standOff, this.tmp);
+    return { x: p.x, y, z: p.z };
+  }
+  _enterStands() {
+    this._resetStandLook();
+    this._setFov(this.standFov);
+    if (this.canvas) this.canvas.classList.add('look');
+  }
+  _leaveStands() {
+    this._ptrs.clear(); this._pinch = 0;
+    this._setFov(DEFAULT_FOV);
+    if (this.canvas) this.canvas.classList.remove('look');
+  }
+  _setFov(v) {
+    this.standFov = Math.max(STAND_FOV_MIN, Math.min(STAND_FOV_MAX, v));
+    if (this.mode === 'stands') {
+      this.cam.fov = this.standFov;
+      this.cam.updateProjectionMatrix();
+    } else {
+      this.cam.fov = DEFAULT_FOV;
+      this.cam.updateProjectionMatrix();
+    }
+  }
+  _applyStands(P, L) {
+    const seat = this._standSeat();
+    P.set(seat.x, seat.y, seat.z);
+    const fin = this.track.pos(0, 0, this.tmp2);
+    if (this._standYaw0 == null) this._standYaw0 = Math.atan2(fin.x - seat.x, fin.z - seat.z);
+    const yaw = this._standYaw0 + this.standYaw;
+    const pitch = this.standPitch;
+    const cy = Math.cos(pitch), sy = Math.sin(pitch);
+    L.set(P.x + Math.sin(yaw) * cy * 80, P.y + sy * 80, P.z + Math.cos(yaw) * cy * 80);
+  }
+  looking() { return this.mode === 'stands' && this.lockNum == null; }
+  onLookDown(e) {
+    if (!this.looking()) return false;
+    if (e.button) return false;
+    this._ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (this._ptrs.size === 2) {
+      const [a, b] = [...this._ptrs.values()];
+      this._pinch = Math.hypot(a.x - b.x, a.y - b.y);
+    }
+    try { e.target.setPointerCapture?.(e.pointerId); } catch (err) { /* noop */ }
+    return true;
+  }
+  onLookMove(e) {
+    if (!this._ptrs.has(e.pointerId)) return;
+    if (!this.looking()) { this._ptrs.clear(); return; }
+    const prev = this._ptrs.get(e.pointerId);
+    const cur = { x: e.clientX, y: e.clientY };
+    this._ptrs.set(e.pointerId, cur);
+    if (this._ptrs.size >= 2 && this._pinch) {
+      const arr = [...this._ptrs.values()];
+      const d = Math.hypot(arr[0].x - arr[1].x, arr[0].y - arr[1].y);
+      this._setFov(this.standFov + (this._pinch - d) * 0.12);
+      this._pinch = d;
+    } else {
+      this.standYaw = Math.max(-STAND_YAW_LIM, Math.min(STAND_YAW_LIM, this.standYaw - (cur.x - prev.x) * 0.005));
+      this.standPitch = Math.max(STAND_PITCH_MIN, Math.min(STAND_PITCH_MAX, this.standPitch - (cur.y - prev.y) * 0.004));
+    }
+  }
+  onLookUp(e) {
+    this._ptrs.delete(e.pointerId);
+    if (this._ptrs.size < 2) this._pinch = 0;
+  }
+  onLookWheel(e) {
+    if (!this.looking()) return false;
+    this._setFov(this.standFov + Math.sign(e.deltaY) * 3.5);
+    return true;
+  }
 
   orbit(t, center) {
     const a = t * 0.12;
@@ -100,6 +199,9 @@ export class Director {
       this._p(sMid - 80, 30, 120, P);
       this._p(sMid + 20, 0, 0, L);
       smooth = 1.6;
+    } else if (mode === 'stands') {
+      this._applyStands(P, L);
+      smooth = this.cut ? 80 : 14;
     } else if (mode === 'finish' || mode === 'finishAfter') {
       // 決勝線横の固定カメラ（パン）
       const fs = sim.D;
@@ -123,7 +225,7 @@ export class Director {
     const camS = mode === 'lock' ? lockTr.s : mode === 'cab' || mode === 'chase' ? focus.s : mode === 'leader' ? leader.s : null;
     const inside = camS !== null && (mode === 'cab' || mode === 'chase' || mode === 'leader' || mode === 'lock') && !!tk.inTunnel(camS - 10) && this.pos.y < 6;
     this.inTunnel += ((inside ? 1 : 0) - this.inTunnel) * Math.min(1, dt * 4);
-    this.label = mode === 'lock' ? `${this.lockNum}番 追従中（もう一度タップで解除）` : CAM_MODES.find((m) => m.id === mode)?.name || (mode.startsWith('finish') ? 'ゴール前' : '');
+    this.label = mode === 'lock' ? `${this.lockNum}番 追従中（もう一度タップで解除）` : mode === 'stands' ? '観客席（ドラッグで見回す／ホイールでズーム）' : CAM_MODES.find((m) => m.id === mode)?.name || (mode.startsWith('finish') ? 'ゴール前' : '');
     return this.look;
   }
 }

@@ -1,8 +1,8 @@
 // SNS共有：結果画像の生成・共有テキスト
-import { WAKU } from './data.js?v=20261203-hidetrack';
-import { FONT } from './textures.js?v=20261203-hidetrack';
-import { BET, keyLabel } from './betting.js?v=20261203-hidetrack';
-import { yen } from './storage.js?v=20261203-hidetrack';
+import { WAKU } from './data.js?v=20261203-cam';
+import { FONT } from './textures.js?v=20261203-cam';
+import { BET, keyLabel } from './betting.js?v=20261203-cam';
+import { yen } from './storage.js?v=20261203-cam';
 
 export function shareText(r) {
   const top = r.order.slice(0, 3).join('-');
@@ -15,8 +15,11 @@ export function shareText(r) {
   } else if (r.totalBet > 0) t += `ハズレ… 投資 ${yen(r.totalBet)}\n`;
   else t += '今回はケン（見送り）\n';
   if (r.top5Result) {
-    if (r.top5Result.hit) t += `🎯 TOP5 的中！ 払戻 ${yen(r.top5Payout || 0)}（${r.top5Result.winningKey}）\n`;
-    else t += `TOP5 不的中（次開催へキャリー ${yen(r.top5Result.carryOut)}）\n`;
+    const rs = r.top5Result;
+    const nHit = rs.hitTickets != null ? rs.hitTickets : Math.round((rs.stake || 0) / 100);
+    if ((r.top5Payout || 0) > 0) t += `🎯 TOP5 的中！ 払戻 ${yen(r.top5Payout)}（${rs.winningKey}） 的中票数 ${nHit.toLocaleString('ja-JP')}票 100円あたり ${yen(rs.payoutPer100)}\n`;
+    else if (rs.hit && nHit > 0) t += `TOP5 不的中（的中票数 ${nHit.toLocaleString('ja-JP')}票 / 払戻 ${yen(nHit * (rs.payoutPer100 || 0))} / 100円あたり ${yen(rs.payoutPer100)}）\n`;
+    else t += `TOP5 的中なし → キャリーオーバー ${yen(rs.carryOut)}\n`;
   } else if (r.top5 && !r.top5.settled) {
     const w = (r.top5.winners || []).filter((x) => x != null).length;
     t += `TOP5 進行 ${w}/5 走\n`;
@@ -67,7 +70,7 @@ export function shareImage(r) {
     x.fillStyle = '#fff'; x.font = `bold 30px ${FONT}`; x.fillText(`${BET[b.type].name} ${keyLabel(b.type, b.key)}`, bx + 30, by + 92);
     x.fillStyle = '#ffd400'; x.font = `900 66px ${FONT}`; x.fillText(yen(regular), bx + 28, by + 140);
     x.fillStyle = '#c9d4f2'; x.font = `24px ${FONT}`; x.fillText(`投資 ${yen(r.totalBet)} → 払戻 ${yen(regular)}`, bx + 30, by + 230);
-  } else if (r.top5Result && r.top5Result.hit) {
+  } else if (r.top5Result && (r.top5Payout || 0) > 0) {
     x.fillStyle = '#ff4d6d'; x.font = `900 44px ${FONT}`; x.fillText('TOP5 的中！', bx + 28, by + 22);
     x.fillStyle = '#fff'; x.font = `bold 26px ${FONT}`; x.fillText(r.top5Result.winningKey.split('-').join('–'), bx + 30, by + 86);
     x.fillStyle = '#ffd400'; x.font = `900 56px ${FONT}`; x.fillText(yen(r.top5Payout || 0), bx + 28, by + 140);
@@ -77,9 +80,16 @@ export function shareImage(r) {
     x.fillStyle = '#c9d4f2'; x.font = `26px ${FONT}`; x.fillText(r.totalBet > 0 ? `投資 ${yen(r.totalBet)}` : '次こそ勝負！', bx + 30, by + 130);
   }
   if (r.top5Result) {
-    x.fillStyle = r.top5Result.hit ? '#ffd400' : '#9fb0d8';
-    x.font = `bold 22px ${FONT}`;
-    x.fillText(r.top5Result.hit ? `TOP5 的中 ${yen(r.top5Payout || 0)}` : `TOP5 不的中 キャリー ${yen(r.top5Result.carryOut)}`, 640, 455);
+    const rs = r.top5Result;
+    const nHit = rs.hitTickets != null ? rs.hitTickets : Math.round((rs.stake || 0) / 100);
+    const playerHit = (r.top5Payout || 0) > 0;
+    x.fillStyle = playerHit ? '#ffd400' : '#9fb0d8';
+    x.font = `bold 20px ${FONT}`;
+    let line;
+    if (playerHit) line = `TOP5 的中 ${yen(r.top5Payout)}　的中票数 ${nHit.toLocaleString('ja-JP')}票`;
+    else if (rs.hit && nHit > 0) line = `TOP5 不的中　的中票数 ${nHit.toLocaleString('ja-JP')}票 / 払戻 ${yen(nHit * (rs.payoutPer100 || 0))}`;
+    else line = `TOP5 的中なし → キャリー ${yen(rs.carryOut)}`;
+    x.fillText(line, 640, 455);
   } else if (r.top5 && !r.top5.settled) {
     x.fillStyle = '#9fb0d8'; x.font = `bold 22px ${FONT}`;
     const w = (r.top5.winners || []).filter((x) => x != null).length;

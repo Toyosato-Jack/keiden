@@ -1,6 +1,6 @@
 // キャンバス生成テクスチャ
-import * as THREE from '../vendor/three.module.js?v=20261203-hidetrack';
-import { RNG } from './rng.js?v=20261203-hidetrack';
+import * as THREE from '../vendor/three.module.js?v=20261203-cam';
+import { RNG } from './rng.js?v=20261203-cam';
 
 const cache = new Map();
 export const FONT = '"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Noto Sans CJK JP","Yu Gothic","Meiryo",sans-serif';

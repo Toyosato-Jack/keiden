@@ -1,12 +1,12 @@
 // TOP5 購入画面・進行表示
-import { yen } from '../storage.js?v=20261203-hidetrack';
-import { wakuBadge } from './paddock.js?v=20261203-hidetrack';
+import { yen } from '../storage.js?v=20261203-cam';
+import { wakuBadge } from './paddock.js?v=20261203-cam';
 import {
   TOP5_TAKEOUT, TOP5_UNIT, isSalesRace, legOf, favoriteNum, expandLegs, fillPartial,
   randomKeys, addPool, payoutPer100, payoutRange, ticketAlive, keyLegHits, formatKey, userPayout,
-} from '../top5.js?v=20261203-hidetrack';
-import { wakuOf, ROSTER } from '../data.js?v=20261203-hidetrack';
-import { RNG } from '../rng.js?v=20261203-hidetrack';
+} from '../top5.js?v=20261203-cam';
+import { wakuOf, ROSTER } from '../data.js?v=20261203-cam';
+import { RNG } from '../rng.js?v=20261203-cam';
 
 const $ = (id) => document.getElementById(id);
 
@@ -319,8 +319,20 @@ export class Top5Ui {
       }).join('');
     } else h += '<div class="tk">今回の開催は未購入</div>';
     if (done) {
-      if (result.hit) h += `<div class="hitbanner">🎯 TOP5 的中！ ${yen(payout)}</div><div class="meta">当選 ${formatKey(result.winningKey, '–')}　100円あたり ${yen(result.payoutPer100)}</div>`;
-      else h += `<div class="tk">TOP5は不的中でした。払戻原資 ${yen(result.carryOut)} は次の開催へキャリーオーバーされます。</div>`;
+      const nHit = result.hitTickets != null ? result.hitTickets : Math.round((result.stake || 0) / 100);
+      const poolHit = !!result.hit && nHit > 0;
+      const playerHit = payout > 0;
+      const totalPay = nHit * (result.payoutPer100 || 0);
+      if (playerHit) {
+        h += `<div class="hitbanner">🎯 TOP5 的中！ ${yen(payout)}</div>`;
+        h += `<div class="meta">当選 ${formatKey(result.winningKey, '–')}　100円あたり ${yen(result.payoutPer100)}　的中票数 ${nHit.toLocaleString('ja-JP')}票 / 払戻 ${yen(totalPay)}</div>`;
+      } else if (poolHit) {
+        h += `<div class="tk">TOP5は不的中でした。</div>`;
+        h += `<div class="meta">的中票数 ${nHit.toLocaleString('ja-JP')}票 / 払戻 ${yen(totalPay)}（100円あたり ${yen(result.payoutPer100)}）　当選 ${formatKey(result.winningKey, '–')}</div>`;
+      } else {
+        h += `<div class="tk">TOP5は的中なし → キャリーオーバー ${yen(result.carryOut)}</div>`;
+        h += `<div class="meta">当選番号 ${formatKey(result.winningKey, '–')}　的中票は0。払戻原資は次の開催へ持ち越されます。</div>`;
+      }
     } else {
       const aliveN = s.tickets.reduce((a, t) => a + t.keys.filter((k) => ticketAlive({ keys: [k] }, winners)).length, 0);
       const allN = s.tickets.reduce((a, t) => a + t.keys.length, 0);

@@ -8,7 +8,7 @@
 <meta property="og:title" content="競電 KEIDEN — 公営電車競走シミュレーター">
 <meta property="og:description" content="3Dの電車レースに賭ける！実況付きギャンブルシミュレーション">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🚃</text></svg>">
-<link rel="stylesheet" href="css/style.css?v=20261203-hidetrack">
+<link rel="stylesheet" href="css/style.css?v=20261203-cam">
 </head>
 <body>
 <canvas id="c3d"></canvas>
@@ -74,8 +74,10 @@
           <div class="amount-btns"><button data-add="100">+100</button><button data-add="500">+500</button><button data-add="1000">+1000</button><button data-add="5000">+5000</button><button data-add="0">リセット</button></div>
         </div>
         <div id="betPreview" class="bet-preview"></div>
+        <div class="bet-bar-btns">
         <button id="btnBuy" class="btn primary">この内容で購入</button>
         <button id="btnGo" class="btn go big">発車！（締切）</button>
+        </div>
         </div>
       </div><!-- /pd-right -->
       <div class="panel pd-odds">
@@ -207,6 +209,6 @@
   </div>
   <div id="toast" class="toast"></div>
 </div>
-<script type="module" src="js/main.js?v=20261203-hidetrack"></script>
+<script type="module" src="js/main.js?v=20261203-cam"></script>
 </body>
 </html>

@@ -1,10 +1,10 @@
 // 3Dワールド構築：空・地形・線路・架線・駅・トンネル・街並み
-import * as THREE from '../vendor/three.module.js?v=20261203-hidetrack';
-import { extrudeAlong, mergeGeometries, colorize, boxAt, gableRoof, boxWorldUV } from './geom.js?v=20261203-hidetrack';
-import * as TX from './textures.js?v=20261203-hidetrack';
-import { buildSpectators } from './spectators.js?v=20261203-hidetrack';
-import { LANES, TAPER, XOVER } from './track.js?v=20261203-hidetrack';
-import { RNG, makeNoise2D, smoothstep, clamp } from './rng.js?v=20261203-hidetrack';
+import * as THREE from '../vendor/three.module.js?v=20261203-cam';
+import { extrudeAlong, mergeGeometries, colorize, boxAt, gableRoof, boxWorldUV } from './geom.js?v=20261203-cam';
+import * as TX from './textures.js?v=20261203-cam';
+import { buildSpectators } from './spectators.js?v=20261203-cam';
+import { LANES, TAPER, XOVER } from './track.js?v=20261203-cam';
+import { RNG, makeNoise2D, smoothstep, clamp } from './rng.js?v=20261203-cam';
 
 export const THEMES = {
   office: { sky: ['#1b2a57', '#e9875a', '#ffcf9e'], fog: '#c98f72', fogDensity: 0.00042, sun: { color: '#ffb07a', intensity: 2.4, dir: [-0.8, 0.28, 0.5] }, hemi: ['#a7b6e6', '#3b3330', 0.75], night: 0.95, trainNight: 0.75, exposure: 1.0 },

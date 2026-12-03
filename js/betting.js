@@ -1,5 +1,5 @@
 // 投票（電券）・パリミュチュエル方式のオッズ計算・AI購入者
-import { RNG } from './rng.js?v=20261203-hidetrack';
+import { RNG } from './rng.js?v=20261203-cam';
 
 export const BET_TYPES = [
   { id: 'tan', name: '単勝', k: 1, ordered: true, multi: false, unit: 'num', takeout: 0.2, desc: '1着になる電車を当てる' },
