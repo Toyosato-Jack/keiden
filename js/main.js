@@ -15,7 +15,9 @@ import { loadSave, newSave, writeSave, clearSave, yen } from './storage.js';
 import { Paddock } from './ui/paddock.js';
 import { Hud } from './ui/hud.js';
 import { Results } from './ui/result.js';
+import { Top5Ui } from './ui/top5.js';
 import { WAKU } from './data.js';
+import { generatePeriodRaces, simulateTop5Crowd, newPeriod, isSalesRace, isCurrentPeriod, deserializeEntrants, recordWinner, settlePeriod, userPayout } from './top5.js';
 
 const $ = (id) => document.getElementById(id);
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
@@ -48,6 +50,7 @@ class Game {
     this.paddock = new Paddock(this);
     this.hud = new Hud(this);
     this.results = new Results(this);
+    this.top5ui = new Top5Ui(this);
     this.tracks = {};
     this.tickets = [];
     this.timeScale = 2;
@@ -118,6 +121,7 @@ class Game {
   show(id) {
     for (const s of SCREENS) $(s).classList.toggle('hidden', s !== id && !(s === 'scrRace' && id === null && this.state === 'race'));
     if (id) $(id).classList.remove('hidden');
+    if (id !== 'scrTop5') $('scrTop5').classList.add('hidden');
   }
   toast(msg) {
     const t = $('toast'); t.textContent = msg; t.classList.add('show');
@@ -125,6 +129,19 @@ class Game {
   }
   addBalance(d) { this.save.balance += d; writeSave(this.save); this.updateTopbar(); }
   updateTopbar() { $('balance').textContent = yen(this.save.balance); }
+  persist() { writeSave(this.save); }
+  // 決定論的シードから、開催中TOP5の各レース1着を先読み（購入テスト・検証用）
+  predictTop5Winners() {
+    const s = this.save.top5;
+    if (!s) return [];
+    return s.races.map((plan) => {
+      const course = COURSES.find((c) => c.id === plan.courseId);
+      const track = this.tracks[plan.courseId] || (this.tracks[plan.courseId] = new Track(course));
+      const ents = deserializeEntrants(plan.entrants);
+      const sim = new RaceSim(track, ents, { laps: plan.laps, seed: plan.seed, grip: plan.grip, recordEvents: false });
+      return sim.runToEnd(0.1, 900)[0].num;
+    });
+  }
 
   showTitle() {
     this.state = 'title';
@@ -163,34 +180,82 @@ class Game {
     this.renderer.toneMappingExposure = this.world.theme.exposure;
   }
 
+  async ensureTop5(raceNo) {
+    const s = this.save;
+    if (isCurrentPeriod(s.top5, raceNo)) return s.top5;
+    if (!isSalesRace(raceNo)) return null;
+    $('loadingText').textContent = '今後5レースの番組を編成中…（TOP5）';
+    await nextFrame();
+    const rng = new RNG();
+    const races = await generatePeriodRaces({
+      startRace: raceNo,
+      lastCourse: s.lastCourse,
+      formHistory: s.form,
+      tracks: this.tracks,
+      rng,
+      onRace: async (i) => {
+        $('loadingText').textContent = `今後5レースの番組を編成中…（${i + 1}/5）`;
+        $('loadingBar').style.width = `${4 + i * 8}%`;
+        await nextFrame();
+      },
+    });
+    $('loadingText').textContent = 'TOP5のAI購入者が投票中…';
+    await nextFrame();
+    const crowd = simulateTop5Crowd(races, rng);
+    s.top5 = newPeriod({ periodStart: raceNo, races, crowd, carryIn: s.top5Carry || 0 });
+    this.persist();
+    return s.top5;
+  }
+
   async nextRace() {
-    if (this.save.balance < 100) return this.gameOver();
+    const raceNo = this.save.raceNo + 1;
+    const liveTop5 = isCurrentPeriod(this.save.top5, raceNo) && (this.save.top5.tickets || []).length;
+    if (this.save.balance < 100 && !liveTop5) return this.gameOver();
     this.state = 'loading';
     this.show('scrLoading');
     $('loadingBar').style.width = '0%';
     $('loadingText').textContent = 'コースを準備中…';
     await nextFrame();
-    const rng = new RNG();
-    const raceNo = this.save.raceNo + 1;
-    const choices = COURSES.filter((c) => c.id !== this.save.lastCourse);
-    const course = rng.pick(choices);
-    const laps = rng.chance(0.3) ? 2 : 1;
-    const wsum = WEATHERS.reduce((a, w) => a + w.w, 0);
-    let x = rng.next() * wsum, weather = WEATHERS[0];
-    for (const w of WEATHERS) { x -= w.w; if (x <= 0) { weather = w; break; } }
-    this.loadCourse(course);
-    this.previewMode = false;
-    $('loadingBar').style.width = '15%';
-    $('loadingText').textContent = '出走車を選定中…';
+    await this.ensureTop5(raceNo);
+    const plan = isCurrentPeriod(this.save.top5, raceNo)
+      ? this.save.top5.races.find((r) => r.raceNo === raceNo)
+      : null;
+    let course, laps, weather;
+    if (plan) {
+      course = COURSES.find((c) => c.id === plan.courseId);
+      this.loadCourse(course);
+      this.previewMode = false;
+      this.raceNo = raceNo;
+      this.laps = laps = plan.laps;
+      this.weather = weather = WEATHERS.find((w) => w.id === plan.weatherId);
+      this.distance = plan.distance;
+      this.raceName = plan.raceName;
+      this.entrants = deserializeEntrants(plan.entrants);
+      this.byNum = Object.fromEntries(this.entrants.map((e) => [e.num, e]));
+      this.seed = plan.seed;
+      this.sim = new RaceSim(this.track, this.entrants, { laps, seed: this.seed, grip: weather.grip });
+    } else {
+      const rng = new RNG();
+      const choices = COURSES.filter((c) => c.id !== this.save.lastCourse);
+      course = rng.pick(choices);
+      laps = rng.chance(0.3) ? 2 : 1;
+      const wsum = WEATHERS.reduce((a, w) => a + w.w, 0);
+      let x = rng.next() * wsum; weather = WEATHERS[0];
+      for (const w of WEATHERS) { x -= w.w; if (x <= 0) { weather = w; break; } }
+      this.loadCourse(course);
+      this.previewMode = false;
+      this.raceNo = raceNo; this.laps = laps; this.weather = weather;
+      this.distance = Math.round(this.track.L * laps / 10) * 10;
+      const grade = rng.pick(GRADES);
+      this.raceName = `${rng.pick(course.raceNames)}（${grade}）`;
+      this.entrants = createRace({ raceNo, track: this.track, course, rng, laps, weather, formHistory: this.save.form });
+      this.byNum = Object.fromEntries(this.entrants.map((e) => [e.num, e]));
+      this.seed = (rng.next() * 2 ** 31) >>> 0;
+      this.sim = new RaceSim(this.track, this.entrants, { laps, seed: this.seed, grip: weather.grip });
+    }
+    $('loadingBar').style.width = '40%';
+    $('loadingText').textContent = '出走車を配置中…';
     await nextFrame();
-    this.raceNo = raceNo; this.laps = laps; this.weather = weather;
-    this.distance = Math.round(this.track.L * laps / 10) * 10;
-    const grade = rng.pick(GRADES);
-    this.raceName = `${rng.pick(course.raceNames)}（${grade}）`;
-    this.entrants = createRace({ raceNo, track: this.track, course, rng, laps, weather, formHistory: this.save.form });
-    this.byNum = Object.fromEntries(this.entrants.map((e) => [e.num, e]));
-    this.seed = (rng.next() * 2 ** 31) >>> 0;
-    this.sim = new RaceSim(this.track, this.entrants, { laps, seed: this.seed, grip: weather.grip });
     this.views = this.entrants.map((e) => {
       const v = new TrainView(e, WAKU[e.waku]);
       v.setNight(this.world.theme.trainNight);
@@ -205,19 +270,25 @@ class Game {
     $('loadingText').textContent = '投票を集計中…';
     await nextFrame();
     this.pools = new Pools(nums, wakuOf);
-    this.pools.simulateCrowd(this.mc, this.entrants, rng);
+    this.pools.simulateCrowd(this.mc, this.entrants, new RNG());
     $('loadingBar').style.width = '100%';
     this.tickets = [];
     $('raceInfo').innerHTML = `第<b>${raceNo}</b>R <b>${this.raceName}</b>　${course.name} ${this.distance.toLocaleString()}m・${weather.name}`;
     this.state = 'paddock';
     this.show('scrPaddock');
     this.paddock.open();
+    this.top5ui.refresh();
   }
 
   startRace() {
     if (this.state !== 'paddock') return;
-    if (!this.tickets.length && !confirm('電券を購入していません。見送り（ケン）して観戦しますか？')) return;
+    const hasTop5 = this.save.top5 && !this.save.top5.settled && (this.save.top5.tickets || []).length;
+    if (!this.tickets.length && !hasTop5 && !confirm('電券を購入していません。見送り（ケン）して観戦しますか？')) return;
     this.sfx.ensure(); this.unlockSpeech();
+    if (this.save.top5 && !this.save.top5.salesClosed && isSalesRace(this.raceNo)) {
+      this.save.top5.salesClosed = true;
+      this.persist();
+    }
     for (const t of this.tickets) this.pools.add(t.type, t.key, t.amount);
     this.totalBet = this.tickets.reduce((a, t) => a + t.amount, 0);
     this.director = new Director(this.camera, this.track);
@@ -296,11 +367,30 @@ class Game {
     sv.history = sv.history.slice(-50);
     res.forEach((x, i) => { const id = this.byNum[x.num].def.id; sv.form[id] = [...(sv.form[id] || []), i + 1].slice(-5); });
     writeSave(sv);
+    // TOP5：1着を記録し、5走目なら決済
+    let top5Payout = 0, top5Result = null;
+    if (isCurrentPeriod(sv.top5, this.raceNo)) {
+      recordWinner(sv.top5, this.raceNo, order[0]);
+      if (sv.top5.winners.filter((x) => x != null).length >= 5 && !sv.top5.settled) {
+        top5Result = settlePeriod(sv.top5);
+        top5Payout = userPayout(sv.top5.tickets, top5Result);
+        if (top5Payout > 0) {
+          this.addBalance(top5Payout);
+          if (totalReturn === 0) sv.stats.hits++;
+          totalReturn += top5Payout;
+          sv.stats.ret += top5Payout;
+          sv.stats.best = Math.max(sv.stats.best, Math.max(totalReturn, top5Payout));
+        }
+        sv.top5Carry = top5Result.carryOut || 0;
+      }
+      writeSave(sv);
+    }
     if (totalReturn > 0) this.sfx.fanfare();
     const r = {
       raceNo: this.raceNo, raceName: this.raceName, courseName: this.course.name, distance: this.distance, weather: this.weather.name,
       res, order, settle, totalReturn, totalBet: this.totalBet, bestHit, balance: sv.balance, profit: totalReturn - this.totalBet,
       wakuOf, names: Object.fromEntries(this.entrants.map((e) => [e.num, e.def.name])), models: Object.fromEntries(this.entrants.map((e) => [e.num, e.def.model])),
+      top5Payout, top5Result, top5: sv.top5, regularReturn: totalReturn - top5Payout,
     };
     // 波乱判定：6番人気以下（単勝人気）が3着以内 → 大悲鳴
     const tanRank = this.pools.popularityRank('tan');

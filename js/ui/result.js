@@ -58,14 +58,20 @@ export class Results {
     }
     $('resPay').innerHTML = p;
     // 自分の電券
+    const regular = r.regularReturn != null ? r.regularReturn : r.totalReturn - (r.top5Payout || 0);
     if (!g.tickets.length) $('resMine').innerHTML = '<div class="tk">今回は見送り（ケン）しました</div>';
     else {
-      const hit = r.totalReturn > 0 ? `<div class="hitbanner">🎯 的中！ ${yen(r.totalReturn)}</div>` : '<div class="tk">残念、的中なし…</div>';
+      const hit = regular > 0 ? `<div class="hitbanner">🎯 的中！ ${yen(regular)}</div>` : '<div class="tk">残念、的中なし…</div>';
       $('resMine').innerHTML = hit + g.tickets.map((t) => {
         const pay = ticketPayout(t, r.settle);
         return `<div class="tk ${pay ? 'hit' : ''}"><span>${BET[t.type].name}</span><b>${keyLabel(t.type, t.key)}</b><span>${yen(t.amount)}</span><span class="r">${pay ? '払戻 ' + yen(pay) : 'ハズレ'}</span></div>`;
       }).join('');
     }
+    const t5 = $('resTop5');
+    if (r.top5 && g.top5ui) {
+      t5.innerHTML = g.top5ui.resultHtml(r.top5Payout || 0, r.top5Result);
+      t5.classList.toggle('hidden', !t5.innerHTML);
+    } else { t5.innerHTML = ''; t5.classList.add('hidden'); }
     $('resReturn').textContent = yen(r.totalReturn);
     this.g.show('scrResult');
     // 所持金カウントアップ
@@ -81,7 +87,7 @@ export class Results {
 
   openShare() {
     const r = this.r;
-    this.canvas = shareImage(r);
+    try { this.canvas = shareImage(r); } catch (e) { console.error(e); this.g.toast('画像の作成に失敗しました'); this.canvas = document.createElement('canvas'); this.canvas.width = 1200; this.canvas.height = 630; }
     const url = this.canvas.toDataURL('image/png');
     $('shareImg').src = url;
     $('btnDl').href = url;

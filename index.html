@@ -49,14 +49,25 @@
     <div class="pd-grid">
       <div class="panel pd-card">
         <div class="panel-head"><h2>出走表</h2><span id="pdMeta" class="meta"></span></div>
-        <div class="table-wrap"><table id="raceCard" class="race-card"></table></div>
+        <div class="table-wrap" id="raceCardWrap"><table id="raceCard" class="race-card"></table></div>
+        <div class="scroll-hint" id="cardScrollHint">↕ 左右・上下にスクロールして全車を表示</div>
         <div class="legend">調子：↑絶好調 ↗好調 →普通 ↘不調 ↓絶不調　適性：◎得意 ○普通 △苦手　AI印：◎本命 ○対抗 ▲単穴 △連下</div>
       </div>
-      <div class="panel pd-bet">
-        <div class="panel-head"><h2>電券を買う</h2><span class="meta">購入者 <b id="bettorCount">-</b> 人 / 総売上 <b id="poolTotal">-</b></span></div>
+      <div class="pd-right"><div class="panel pd-bet">
+        <div class="panel-head"><h2>電券を買う</h2><span class="meta">購入者 <b id="bettorCount">-</b> 人 / 総売上 <b id="poolTotal">-</b></span>
+          <button id="btnTop5" type="button" class="btn top5-launch hidden">TOP5</button>
+        </div>
+        <div id="top5Track" class="top5-track hidden"></div>
         <div id="betTypes" class="bet-types"></div>
         <div id="betDesc" class="bet-desc"></div>
         <div id="markSheet" class="mark-sheet"></div>
+        <div class="scroll-hint">一覧はスクロールできます</div>
+        <div class="slip">
+          <div class="slip-head">購入済みの電券 <span id="slipTotal"></span></div>
+          <div id="slipList" class="slip-list"></div>
+        </div>
+      </div><!-- /pd-bet -->
+        <div id="betActions" class="bet-actions">
         <div class="amount-row">
           <label>1点あたり</label>
           <input id="amount" type="number" min="100" step="100" value="100">
@@ -65,12 +76,9 @@
         </div>
         <div id="betPreview" class="bet-preview"></div>
         <button id="btnBuy" class="btn primary">この内容で購入</button>
-        <div class="slip">
-          <div class="slip-head">購入済みの電券 <span id="slipTotal"></span></div>
-          <div id="slipList" class="slip-list"></div>
-        </div>
         <button id="btnGo" class="btn go big">発車！（締切）</button>
-      </div>
+        </div>
+      </div><!-- /pd-right -->
       <div class="panel pd-odds">
         <div class="panel-head"><h2>オッズ</h2><div id="oddsTabs" class="tabs"></div></div>
         <div id="oddsBoard" class="odds-board"></div>
@@ -107,6 +115,7 @@
       </div>
       <h3>あなたの電券</h3>
       <div id="resMine" class="res-mine"></div>
+      <div id="resTop5" class="top5-res hidden"></div>
       <div class="res-total">
         <div>払戻合計 <b id="resReturn">0円</b></div>
         <div>所持金 <b id="resBalance" class="count">0円</b></div>
@@ -132,6 +141,38 @@
     </div>
   </section>
 
+  <!-- TOP5 購入 -->
+  <section id="scrTop5" class="screen overlay hidden">
+    <div class="result-card top5-card">
+      <div class="top5-head">
+        <h2>TOP5 <small>これから5レースの1着を当てる</small></h2>
+        <button id="btnTop5Close" class="btn ghost" type="button">閉じる</button>
+      </div>
+      <p id="top5Lead" class="top5-lead"></p>
+      <div id="top5Poolinfo" class="top5-poolinfo"></div>
+      <div id="top5Modes" class="top5-modes">
+        <button type="button" data-mode="full" class="on">完全セレクト</button>
+        <button type="button" data-mode="partial">一部セレクト</button>
+        <button type="button" data-mode="random">ランダム</button>
+      </div>
+      <p id="top5ModeDesc" class="bet-desc"></p>
+      <div id="top5Extra" class="top5-extra"></div>
+      <div id="top5Races" class="top5-races"></div>
+      <div id="top5Preview" class="bet-preview"></div>
+      <div class="amount-row top5-amount">
+        <label>1点あたり</label>
+        <input id="top5Amount" type="number" min="100" step="100" value="100">
+        <span>円</span>
+        <div class="amount-btns"><button type="button" data-add="100">+100</button><button type="button" data-add="500">+500</button><button type="button" data-add="1000">+1000</button><button type="button" data-add="0">リセット</button></div>
+      </div>
+      <button id="btnTop5Buy" class="btn primary big" type="button">この内容でTOP5を購入</button>
+      <div class="slip">
+        <div class="slip-head">購入済みのTOP5 <span id="top5SlipTotal"></span></div>
+        <div id="top5Slip" class="slip-list"></div>
+      </div>
+    </div>
+  </section>
+
   <!-- ゲームオーバー -->
   <section id="scrOver" class="screen overlay hidden">
     <div class="result-card center">
@@ -151,8 +192,10 @@
         <li>「発車！」で締切。オッズは約12万人分のAI購入者の投票で決まるパリミュチュエル方式（控除率20〜27.5%）。</li>
         <li>電車は複線で走り、<b>追い抜き駅</b>（待避線つき）と<b>渡り線</b>でのみ追い抜けます。各車は1周に1回、指定の駅で停車します。遅い先行車は駅で待避することも。</li>
         <li>レース後は払戻金が所持金に加算され、SNS共有画面が開きます。所持金は次のレースへ持ち越し。0円になったら破産です。</li>
+        <li><b>TOP5</b>は第1・6・11R…の発車前だけ買えます。今後5レースの番組・出走表を見て、5レースすべての1着を予想します。途中経過はパドックと結果画面に表示され、5レース目の終了後に払戻（または次開催へのキャリー）が確定します。</li>
       </ol>
-      <table class="res-table"><tr><th>単勝</th><td>1着を当てる</td></tr><tr><th>複勝</th><td>3着以内を当てる</td></tr><tr><th>枠連</th><td>1・2着の枠番の組合せ</td></tr><tr><th>電連</th><td>1・2着の組合せ（順不同）</td></tr><tr><th>ワイド</th><td>3着以内の2台の組合せ</td></tr><tr><th>電単</th><td>1・2着を順番通り</td></tr><tr><th>3連複</th><td>1〜3着の組合せ（順不同）</td></tr><tr><th>3連単</th><td>1〜3着を順番通り</td></tr></table>
+      <table class="res-table"><tr><th>単勝</th><td>1着を当てる</td></tr><tr><th>複勝</th><td>3着以内を当てる</td></tr><tr><th>枠連</th><td>1・2着の枠番の組合せ</td></tr><tr><th>電連</th><td>1・2着の組合せ（順不同）</td></tr><tr><th>ワイド</th><td>3着以内の2台の組合せ</td></tr><tr><th>電単</th><td>1・2着を順番通り</td></tr><tr><th>3連複</th><td>1〜3着の組合せ（順不同）</td></tr><tr><th>3連単</th><td>1〜3着を順番通り</td></tr>
+        <tr><th>TOP5</th><td>5レースごとに発売。これから行われる5レースの1着をすべて当てる（WIN5風）。完全セレクト／一部セレクト／ランダムで購入。パリミュチュエル（控除率30%）、不的中分は次開催へキャリーオーバー。</td></tr></table>
       <button id="btnHowClose" class="btn primary">閉じる</button>
     </div>
   </section>
