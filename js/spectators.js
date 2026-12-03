@@ -1,8 +1,8 @@
 // ゴール付近の3D観客：InstancedMesh（頭・胴体・両腕）＋頂点シェーダでの軽量アニメ
 // ・スタンド9段、駅ホーム、線路脇の柵沿い、全コース共通で決勝線(s=0)周辺に配置
 // ・通常は小さく体を揺らす／一部は手を振る。大歓声時（excite→1）は全員がジャンプして両手を振り上げる
-import * as THREE from '../vendor/three.module.js?v=20261203-select';
-import { mergeGeometries } from './geom.js?v=20261203-select';
+import * as THREE from '../vendor/three.module.js?v=20261203-hidetrack';
+import { mergeGeometries } from './geom.js?v=20261203-hidetrack';
 
 const SHIRTS = ['#e63946', '#f4a261', '#2a9d8f', '#264653', '#e9c46a', '#457b9d', '#ffffff', '#8338ec', '#ff006e', '#06d6a0', '#118ab2', '#ef476f', '#ffd166', '#3a86ff', '#222831', '#9bc53d', '#f77f00', '#7f5539', '#b5179e', '#dddddd'];
 const SKINS = ['#f3d2b3', '#e8b98f', '#d9a074', '#c68a5c', '#a86f47', '#8d5a3a'];

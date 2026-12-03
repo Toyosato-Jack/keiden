@@ -1,12 +1,12 @@
 // TOP5 購入画面・進行表示
-import { yen } from '../storage.js?v=20261203-select';
-import { wakuBadge } from './paddock.js?v=20261203-select';
+import { yen } from '../storage.js?v=20261203-hidetrack';
+import { wakuBadge } from './paddock.js?v=20261203-hidetrack';
 import {
   TOP5_TAKEOUT, TOP5_UNIT, isSalesRace, legOf, favoriteNum, expandLegs, fillPartial,
   randomKeys, addPool, payoutPer100, payoutRange, ticketAlive, keyLegHits, formatKey, userPayout,
-} from '../top5.js?v=20261203-select';
-import { wakuOf, ROSTER } from '../data.js?v=20261203-select';
-import { RNG } from '../rng.js?v=20261203-select';
+} from '../top5.js?v=20261203-hidetrack';
+import { wakuOf, ROSTER } from '../data.js?v=20261203-hidetrack';
+import { RNG } from '../rng.js?v=20261203-hidetrack';
 
 const $ = (id) => document.getElementById(id);
 
@@ -64,9 +64,6 @@ export class Top5Ui {
         this.preview();
       }
     });
-    $('top5Track').addEventListener('click', (e) => {
-      if (e.target.closest('[data-open-top5]')) this.open();
-    });
   }
 
   state() { return this.g.save.top5; }
@@ -113,6 +110,7 @@ export class Top5Ui {
     this.renderRaces(canBuy);
     document.querySelector('.top5-amount').classList.toggle('hidden', !canBuy);
     $('btnTop5Buy').classList.toggle('hidden', !canBuy);
+    this.renderTrack();
     this.renderSlip();
     this.preview();
   }
@@ -275,7 +273,9 @@ export class Top5Ui {
 
   renderTrack() {
     const el = $('top5Track');
+    if (!el) return;
     const s = this.state();
+    // パドックの電券パネルには出さず、TOP5ダイアログ内に進行を出す
     if (!s || s.settled) { el.classList.add('hidden'); el.innerHTML = ''; return; }
     el.classList.remove('hidden');
     const raceNo = this.g.raceNo;
@@ -287,10 +287,8 @@ export class Top5Ui {
     }).join('');
     const aliveN = s.tickets.reduce((a, t) => a + t.keys.filter((k) => ticketAlive({ keys: [k] }, winners)).length, 0);
     const allN = s.tickets.reduce((a, t) => a + t.keys.length, 0);
-    const sales = this.salesOpen();
     el.innerHTML = `<div class="top5-track-inner"><b>TOP5</b> 第${s.periodStart}〜${s.periodStart + 4}R　${ticks}
-      <span class="meta">${allN ? `あなたの点数 ${aliveN}/${allN} 生存` : '未購入'}　原資 ${yen(s.total * (1 - TOP5_TAKEOUT) + (s.carryIn || 0))}</span>
-      <button type="button" class="btn" data-open-top5="1">${sales ? '購入する' : '詳細'}</button></div>`;
+      <span class="meta">${allN ? `あなたの点数 ${aliveN}/${allN} 生存` : '未購入'}　原資 ${yen(s.total * (1 - TOP5_TAKEOUT) + (s.carryIn || 0))}</span></div>`;
   }
 
   // 結果画面用HTML

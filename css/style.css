@@ -241,12 +241,10 @@ button { font-family: inherit; }
   }
   .pd-bet .panel-head,
   .pd-bet #betTypes,
-  .pd-bet .bet-desc,
-  .pd-bet #top5Track { flex-shrink: 0; }
+  .pd-bet .bet-desc { flex-shrink: 0; }
   .pd-bet .panel-head .meta { display: none; }
   .bet-types button { padding: 5px 0; font-size: 12px; }
   .bet-desc { margin: 4px 0; font-size: 11px; }
-  #scrPaddock #top5Track { max-height: 28px; overflow: hidden; padding: 3px 8px; margin: 0 0 4px; }
   .mark-sheet {
     flex: 1 1 auto;
     min-height: 140px;
@@ -408,14 +406,11 @@ button { font-family: inherit; }
   }
   .pd-bet .panel-head,
   .pd-bet #betTypes,
-  .pd-bet .bet-desc,
-  .pd-bet #top5Track { flex-shrink: 0; }
+  .pd-bet .bet-desc { flex-shrink: 0; }
   .pd-bet .panel-head .meta { display: none; }
   .bet-types { gap: 3px; }
   .bet-types button { padding: 3px 0; font-size: 11px; }
   .bet-desc { margin: 2px 0; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  /* 短い画面では進行バーを畳み、マークシートの高さを確保（TOP5ボタンは残す） */
-  #scrPaddock #top5Track { display: none !important; }
   .mark-sheet {
     flex: 1 1 auto;
     max-height: none !important;

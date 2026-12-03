@@ -8,7 +8,7 @@
 <meta property="og:title" content="競電 KEIDEN — 公営電車競走シミュレーター">
 <meta property="og:description" content="3Dの電車レースに賭ける！実況付きギャンブルシミュレーション">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🚃</text></svg>">
-<link rel="stylesheet" href="css/style.css?v=20261203-select">
+<link rel="stylesheet" href="css/style.css?v=20261203-hidetrack">
 </head>
 <body>
 <canvas id="c3d"></canvas>
@@ -57,7 +57,6 @@
         <div class="panel-head"><h2>電券を買う</h2><span class="meta">購入者 <b id="bettorCount">-</b> 人 / 総売上 <b id="poolTotal">-</b></span>
           <button id="btnTop5" type="button" class="btn top5-launch hidden">TOP5</button>
         </div>
-        <div id="top5Track" class="top5-track hidden"></div>
         <div id="betTypes" class="bet-types"></div>
         <div id="betDesc" class="bet-desc"></div>
         <div id="markSheet" class="mark-sheet"></div>
@@ -149,6 +148,7 @@
         <button id="btnTop5Close" class="btn ghost" type="button">閉じる</button>
       </div>
       <p id="top5Lead" class="top5-lead"></p>
+      <div id="top5Track" class="top5-track hidden"></div>
       <div id="top5Poolinfo" class="top5-poolinfo"></div>
       <div id="top5Modes" class="top5-modes">
         <button type="button" data-mode="full" class="on">完全セレクト</button>
@@ -207,6 +207,6 @@
   </div>
   <div id="toast" class="toast"></div>
 </div>
-<script type="module" src="js/main.js?v=20261203-select"></script>
+<script type="module" src="js/main.js?v=20261203-hidetrack"></script>
 </body>
 </html>
