@@ -1,10 +1,10 @@
 // 3Dワールド構築：空・地形・線路・架線・駅・トンネル・街並み
-import * as THREE from '../vendor/three.module.js?v=20261203-follow';
-import { extrudeAlong, mergeGeometries, colorize, boxAt, gableRoof, boxWorldUV } from './geom.js?v=20261203-follow';
-import * as TX from './textures.js?v=20261203-follow';
-import { buildSpectators } from './spectators.js?v=20261203-follow';
-import { LANES, TAPER, XOVER } from './track.js?v=20261203-follow';
-import { RNG, makeNoise2D, smoothstep, clamp } from './rng.js?v=20261203-follow';
+import * as THREE from '../vendor/three.module.js?v=20261212-card';
+import { extrudeAlong, mergeGeometries, colorize, boxAt, gableRoof, boxWorldUV } from './geom.js?v=20261212-card';
+import * as TX from './textures.js?v=20261212-card';
+import { buildSpectators } from './spectators.js?v=20261212-card';
+import { LANES, TAPER, XOVER } from './track.js?v=20261212-card';
+import { RNG, makeNoise2D, smoothstep, clamp } from './rng.js?v=20261212-card';
 
 export const THEMES = {
   office: { sky: ['#1b2a57', '#e9875a', '#ffcf9e'], fog: '#c98f72', fogDensity: 0.00042, sun: { color: '#ffb07a', intensity: 2.4, dir: [-0.8, 0.28, 0.5] }, hemi: ['#a7b6e6', '#3b3330', 0.75], night: 0.95, trainNight: 0.75, exposure: 1.0 },
@@ -103,7 +103,39 @@ export function buildWorld(scene, track, course) {
     W.sky.position.set(focus.x, 0, focus.z);
     sunDisc.position.set(focus.x + sunDir.x * 4600, sunDir.y * 4600, focus.z + sunDir.z * 4600);
   };
-  W.setTunnel = (k) => { hemi.intensity = W.hemiBase * (1 - 0.8 * k); sun.intensity = W.sunBase * (1 - 0.9 * k); };
+  const tunnelLights = [];
+  if (track.tunnels.length) {
+    for (let i = 0; i < 4; i++) {
+      const pl = new THREE.PointLight(0xffd9a0, 0, 55, 1.4);
+      pl.visible = false;
+      add(pl);
+      tunnelLights.push(pl);
+    }
+  }
+  W.tunnelLights = tunnelLights;
+  W.setTunnel = (k) => {
+    // 真っ暗にしない：照明を少し残し、壁灯のポイントライトで補う
+    hemi.intensity = W.hemiBase * (1 - 0.22 * k) + 0.35 * k;
+    sun.intensity = W.sunBase * (1 - 0.35 * k);
+  };
+  W.updateTunnelLights = (focus, tunnelK) => {
+    if (!tunnelLights.length) return;
+    const on = tunnelK > 0.05;
+    for (const pl of tunnelLights) { pl.visible = on; pl.intensity = on ? 46 * tunnelK : 0; }
+    if (!on || !focus) return;
+    // カメラ付近の線路に沿って前後に配置
+    let bestS = 0, bestD = Infinity;
+    for (let s = 0; s < track.L; s += 12) {
+      const p = track.sample(s);
+      const d = (p.x - focus.x) ** 2 + (p.z - focus.z) ** 2;
+      if (d < bestD) { bestD = d; bestS = s; }
+    }
+    const offs = [-36, -12, 14, 40];
+    tunnelLights.forEach((pl, i) => {
+      const p = track.pos(bestS + offs[i], i % 2 ? 3.2 : -3.2);
+      pl.position.set(p.x, 4.4, p.z);
+    });
+  };
   W.dispose = () => {
     for (const o of W.objects) {
       scene.remove(o);
@@ -432,7 +464,7 @@ function buildTunnels(W, add, track, course) {
   rm.castShadow = true; rm.receiveShadow = true; add(rm);
   const pm = new THREE.Mesh(mergeGeometries(portals), mat({ map: TX.concreteTex('#a9a59c') })); pm.castShadow = true; add(pm);
   const lg = new THREE.BoxGeometry(0.3, 0.25, 1.4); lg.translate(0, 4.6, 0);
-  const li = new THREE.InstancedMesh(lg, new THREE.MeshStandardMaterial({ color: 0xffc070, emissive: 0xffa040, emissiveIntensity: 3 }), lamps.length);
+  const li = new THREE.InstancedMesh(lg, new THREE.MeshStandardMaterial({ color: 0xffe0a8, emissive: 0xffc878, emissiveIntensity: 6 }), lamps.length);
   const m4 = new THREE.Matrix4();
   lamps.forEach(([x, z], i) => { m4.makeTranslation(x, 0, z); li.setMatrixAt(i, m4); });
   add(li);

@@ -1,8 +1,8 @@
 // レース中のHUD：順位表・ミニマップ・残り距離・自分の電券の状況
-import { WAKU } from '../data.js?v=20261203-follow';
-import { BET, keyLabel, winningKeys } from '../betting.js?v=20261203-follow';
-import { CAM_MODES } from '../camera.js?v=20261203-follow';
-import { wakuBadge } from './paddock.js?v=20261203-follow';
+import { WAKU } from '../data.js?v=20261212-card';
+import { BET, keyLabel, winningKeys } from '../betting.js?v=20261212-card';
+import { CAM_MODES } from '../camera.js?v=20261212-card';
+import { wakuBadge } from './paddock.js?v=20261212-card';
 
 const $ = (id) => document.getElementById(id);
 

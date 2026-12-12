@@ -1,12 +1,13 @@
 // TOP5 購入画面・進行表示
-import { yen } from '../storage.js?v=20261203-follow';
-import { wakuBadge } from './paddock.js?v=20261203-follow';
+import { yen } from '../storage.js?v=20261212-card';
+import { wakuBadge } from './paddock.js?v=20261212-card';
 import {
   TOP5_TAKEOUT, TOP5_UNIT, isSalesRace, legOf, favoriteNum, expandLegs, fillPartial,
-  randomKeys, addPool, payoutPer100, payoutRange, ticketAlive, keyLegHits, formatKey, userPayout,
-} from '../top5.js?v=20261203-follow';
-import { wakuOf, ROSTER } from '../data.js?v=20261203-follow';
-import { RNG } from '../rng.js?v=20261203-follow';
+  randomKeys, addPool, deserializeEntrants, payoutPer100, payoutRange, ticketAlive, keyLegHits, formatKey, userPayout,
+} from '../top5.js?v=20261212-card';
+import { wakuOf, ROSTER, COURSES } from '../data.js?v=20261212-card';
+import { Track } from '../track.js?v=20261212-card';
+import { RNG } from '../rng.js?v=20261212-card';
 
 const $ = (id) => document.getElementById(id);
 
@@ -52,6 +53,11 @@ export class Top5Ui {
     };
     $('top5Races').addEventListener('pointerdown', onTop5Mark);
     $('top5Races').addEventListener('click', onTop5Mark);
+    $('top5Races').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-card]');
+      if (!btn) return;
+      this.openCard(+btn.dataset.card);
+    });
     $('top5Extra').addEventListener('click', (e) => {
       const t = e.target;
       if (t.dataset.fill) { this.fill = t.dataset.fill; this.renderExtra(); this.preview(); }
@@ -63,6 +69,24 @@ export class Top5Ui {
         this.randKeys = [];
         this.preview();
       }
+    });
+  }
+
+  openCard(i) {
+    const s = this.state();
+    const r = s?.races?.[i];
+    if (!r) return;
+    let entrants;
+    try { entrants = deserializeEntrants(r.entrants); } catch (err) { console.warn(err); return; }
+    const course = COURSES.find((c) => c.id === r.courseId);
+    const track = course ? (this.g.tracks[course.id] || (this.g.tracks[course.id] = new Track(course))) : null;
+    const prob = {};
+    entrants.forEach((e, j) => { prob[e.num] = r.winProb?.[j] || 0; });
+    this.g.paddock.openCard({
+      entrants,
+      stations: track ? track.zones : [],
+      prob,
+      meta: `第${r.raceNo}R ${r.raceName}　${r.courseName} ${Number(r.distance).toLocaleString()}m（${r.laps}周）・天候 <b>${r.weatherName}</b>`,
     });
   }
 
@@ -142,7 +166,8 @@ export class Top5Ui {
       const fav = favoriteNum(r);
       h += `<article class="top5-race ${done ? 'done' : ''}" data-leg="${i}">
         <header><b>第${r.raceNo}R</b> ${r.raceName}<span class="meta">${r.courseName} ${r.distance.toLocaleString()}m・${r.weatherName}（${r.weatherCond}）${r.laps}周</span>
-        ${done ? `<span class="hit-pill">確定 1着 ${winners[i]}番</span>` : `<span class="meta">1番人気目安 ${fav}番</span>`}</header>
+        ${done ? `<span class="hit-pill">確定 1着 ${winners[i]}番</span>` : `<span class="meta">1番人気目安 ${fav}番</span>`}
+        <button type="button" class="btn top5-cardbtn" data-card="${i}">📋 出走表</button></header>
         <div class="top5-ents">`;
       const order = r.entrants.map((e, j) => ({ e, p: r.winProb[j] })).sort((a, b) => b.p - a.p);
       const rank = {}; order.forEach((x, n) => { rank[x.e.num] = n + 1; });

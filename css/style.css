@@ -56,16 +56,15 @@ button { font-family: inherit; }
 .bar div { height: 100%; width: 0; background: linear-gradient(90deg, #ffd400, #ff7a00); transition: width 0.2s; }
 
 /* パドック */
-.pd-grid { position: absolute; inset: 8px; display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(330px, 0.85fr); grid-template-rows: minmax(0, 1fr) minmax(170px, 0.42fr); gap: 8px; }
+.pd-grid { position: absolute; inset: 8px; display: grid; grid-template-columns: minmax(360px, 0.95fr) minmax(0, 1.15fr); grid-template-rows: minmax(0, 1fr); gap: 8px; }
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; overflow: hidden; display: flex; flex-direction: column; min-height: 0; backdrop-filter: blur(3px); }
 .panel-head { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; flex-wrap: wrap; }
 .panel-head h2 { margin: 0; font-size: 17px; color: var(--gold); }
 .meta { font-size: 12px; color: var(--sub); }
 .meta b { color: #fff; }
-.pd-card { grid-column: 1; grid-row: 1; }
-.pd-right { grid-column: 2; grid-row: 1 / span 2; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.pd-right { grid-column: 1; grid-row: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
 .pd-bet { flex: 1; min-height: 0; overflow-y: auto; }
-.pd-odds { grid-column: 1; grid-row: 2; }
+.pd-odds { grid-column: 2; grid-row: 1; }
 .bet-bar-btns { display: contents; }
 .bet-actions { flex-shrink: 0; padding: 10px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; margin-top: 8px; }
 .table-wrap { overflow: auto; flex: 1; min-height: 0; -webkit-overflow-scrolling: touch; touch-action: pan-x pan-y; overscroll-behavior: contain; }
@@ -309,6 +308,7 @@ button { font-family: inherit; }
 @keyframes upsetShake { 0%, 100% { transform: translateX(0) rotate(0); } 20% { transform: translateX(-8px) rotate(-1deg); } 40% { transform: translateX(8px) rotate(1deg); } 60% { transform: translateX(-6px); } 80% { transform: translateX(6px); } }
 
 /* TOP5 */
+.btn.card-launch { margin-left: auto; padding: 6px 12px; font-size: 13px; background: linear-gradient(180deg, #1f6feb, #123f9a); border-color: #8cbcff; color: #fff; }
 .btn.top5-launch { background: linear-gradient(180deg, #7c5cff, #3a1fa8); border-color: #b9a6ff; color: #fff; padding: 6px 12px; font-size: 13px; margin-left: auto; }
 .btn.top5-launch:hover { filter: brightness(1.1); }
 .top5-track { margin: 0 0 8px; padding: 8px 10px; border-radius: 10px; background: rgba(90, 50, 200, 0.2); border: 1px solid rgba(180, 160, 255, 0.35); font-size: 12px; }
@@ -360,7 +360,7 @@ button { font-family: inherit; }
   #scrPaddock { overflow: hidden; }
   .pd-grid {
     display: grid !important;
-    grid-template-columns: minmax(0, 1.25fr) minmax(240px, 0.95fr);
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
     overflow: hidden;
     gap: 6px;
@@ -390,7 +390,7 @@ button { font-family: inherit; }
   .pd-card .legend,
   .pd-card .scroll-hint { display: none; }
   .pd-right {
-    grid-column: 2;
+    grid-column: 1;
     grid-row: 1;
     min-height: 0 !important;
     max-height: none !important;
@@ -500,4 +500,86 @@ button { font-family: inherit; }
   .pd-bet .slip { max-height: 40px; }
   .mark-sheet { min-height: 64px !important; }
   .bet-types button { padding: 2px 0; font-size: 11px; }
+}
+
+
+/* 出走表：別画面 */
+.card-screen {
+  inset: 0;
+  z-index: 36;
+  display: flex;
+  padding: 8px;
+  background: rgba(3, 8, 24, 0.82);
+  pointer-events: auto;
+}
+.card-panel {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 10px 12px;
+  overflow: hidden;
+}
+.card-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; flex-shrink: 0; }
+.card-head h2 { margin: 0; font-size: 20px; color: var(--gold); }
+.card-head .meta { flex: 1; }
+.card-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.card-table-wrap { flex: 1; min-height: 0; }
+.race-cards { display: none; flex-direction: column; gap: 8px; overflow: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding-bottom: 8px; }
+.rcard {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px;
+  background: rgba(0, 0, 0, 0.22);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.rcard.on { outline: 2px solid var(--gold); background: rgba(255, 212, 0, 0.12); }
+.rcard-top { display: flex; align-items: center; gap: 8px; }
+.rcard-top .nm { font-weight: 900; font-size: 17px; flex: 1; }
+.rcard-top .mark { font-size: 20px; min-width: 1.2em; text-align: center; }
+.rcard .md { color: var(--sub); font-size: 12px; margin: 2px 0 6px 0; }
+.rcard-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; }
+.rcard-stat { display: grid; grid-template-columns: 3.4em minmax(36px, 1fr) auto; align-items: center; gap: 6px; font-size: 13px; }
+.rcard-stat b { color: var(--sub); font-weight: 700; }
+.rcard-stat .stat { display: block; width: 100%; height: 8px; }
+.rcard-stat span:last-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rcard-meta { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 8px; font-size: 13px; }
+.rcard-meta span b { color: var(--sub); font-weight: 700; margin-right: 4px; }
+.card-back-bottom { margin-top: 8px; flex-shrink: 0; }
+.top5-cardbtn { margin-left: auto; padding: 3px 8px; font-size: 12px; }
+#raceCard tr.sel-row { cursor: pointer; }
+
+@media (orientation: portrait) and (max-width: 900px) {
+  .card-table-wrap { display: none; }
+  .race-cards { display: flex; flex: 1; min-height: 0; }
+  .card-screen { padding: 0; }
+  .card-panel { border-radius: 0; }
+}
+
+@media (max-width: 900px) {
+  .pd-grid { grid-template-columns: 1fr; }
+  .pd-right { flex: 1 1 auto; }
+  .pd-odds { display: none; }
+}
+@media (max-height: 560px) {
+  .pd-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .pd-right { grid-column: 1; }
+  .pd-odds { display: none; }
+  .card-screen { padding: 4px; }
+  .card-head { margin-bottom: 4px; }
+  .card-back-bottom { display: none; }
+}
+
+@media (max-height: 560px) and (orientation: landscape) {
+  .pd-grid { padding-bottom: 96px !important; }
+  .bet-types { grid-template-columns: repeat(8, 1fr); }
+  .pd-bet .slip { max-height: 36px; min-height: 28px; }
+  .mark-sheet { min-height: 110px !important; }
 }

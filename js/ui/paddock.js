@@ -1,7 +1,7 @@
 // パドック画面：出走表・マークシート・購入済み電券・オッズ板
-import { WAKU } from '../data.js?v=20261203-follow';
-import { BET, BET_TYPES, expandSelection, keyLabel } from '../betting.js?v=20261203-follow';
-import { yen } from '../storage.js?v=20261203-follow';
+import { WAKU } from '../data.js?v=20261212-card';
+import { BET, BET_TYPES, expandSelection, keyLabel } from '../betting.js?v=20261212-card';
+import { yen } from '../storage.js?v=20261212-card';
 
 const $ = (id) => document.getElementById(id);
 export const wakuBadge = (num, wakuOf, cls = 'num') => { const w = WAKU[wakuOf(num)]; return `<span class="${cls}" style="background:${w.color};color:${w.text}">${num}</span>`; };
@@ -30,6 +30,11 @@ export class Paddock {
     $('oddsTabs').addEventListener('click', (e) => { const t = e.target.closest('button')?.dataset.t; if (t) { this.oddsTab = t; this.renderOdds(); } });
     this._bindTap($('markSheet'), (e) => this.onMark(e));
     this._bindTap($('raceCard'), (e) => this.onCard(e));
+    this._bindTap($('raceCards'), (e) => this.onCard(e));
+    $('btnShowCard').addEventListener('click', () => this.openCard());
+    $('btnCardBack').addEventListener('click', () => this.closeCard());
+    $('btnCardBack2').addEventListener('click', () => this.closeCard());
+    this.cardCtx = null;
     $('markSheet').addEventListener('dblclick', (e) => e.preventDefault());
   }
 
@@ -57,8 +62,8 @@ export class Paddock {
   }
 
   onCard(e) {
-    const tr = e.target.closest('tr[data-num]');
-    if (!tr) return;
+    const tr = e.target.closest('[data-num]');
+    if (!tr || this.cardCtx) return; // TOP5の出走表は閲覧のみ
     const typ = BET[this.type];
     const v = typ.unit === 'waku' ? +tr.dataset.waku : +tr.dataset.num;
     const n = this.colCount();
@@ -78,13 +83,32 @@ export class Paddock {
     const n = this.colCount();
     const card = $('raceCard');
     if (!card) return;
-    card.querySelectorAll('tr[data-num]').forEach((tr) => {
-      const v = typ.unit === 'waku' ? +tr.dataset.waku : +tr.dataset.num;
-      tr.classList.toggle('on', this.cols.slice(0, n).some((c) => c.has(v)));
-    });
+    const mark = (root) => {
+      if (!root) return;
+      root.querySelectorAll('[data-num]').forEach((tr) => {
+        const v = typ.unit === 'waku' ? +tr.dataset.waku : +tr.dataset.num;
+        tr.classList.toggle('on', this.cols.slice(0, n).some((c) => c.has(v)));
+      });
+    };
+    mark(card);
+    mark($('raceCards'));
+  }
+
+  openCard(ctx = null) {
+    this.cardCtx = ctx;
+    this.renderCard();
+    this.syncCardSel();
+    $('scrCard').classList.remove('hidden');
+    $('cardHint').textContent = ctx ? '閲覧のみ（マークはTOP5画面で）' : '行（カード）をタップして選択';
+  }
+  closeCard() {
+    $('scrCard').classList.add('hidden');
+    this.cardCtx = null;
+    this.syncCardSel();
   }
 
   open() {
+    this.closeCard();
     this.cols = [new Set(), new Set(), new Set()];
     this.renderCard();
     this.setType(this.type);
@@ -97,19 +121,39 @@ export class Paddock {
   }
 
   renderCard() {
-    const g = this.g, P = g.pools, wakuOf = g.wakuOf;
-    const mc = g.mc;
-    const rankByMc = g.entrants.slice().sort((a, b) => mc.win[b.num - 1] - mc.win[a.num - 1]).map((e) => e.num);
-    const marks = {}; ['◎', '○', '▲', '△', '△'].forEach((m, i) => (marks[rankByMc[i]] = m));
-    const tanRank = P.popularityRank('tan');
+    const g = this.g, wakuOf = g.wakuOf;
+    const ctx = this.cardCtx;
+    const entrants = ctx ? ctx.entrants : g.entrants;
+    const stations = ctx ? ctx.stations : g.track.zones;
+    let marks = {};
+    let tanRank = {};
+    let oddsOf = () => null;
+    let fukuOf = () => '';
+    if (ctx) {
+      const order = entrants.slice().sort((a, b) => (ctx.prob[b.num] || 0) - (ctx.prob[a.num] || 0));
+      ['◎', '○', '▲', '△', '△'].forEach((m, i) => { if (order[i]) marks[order[i].num] = m; });
+      order.forEach((e, i) => { tanRank[e.num] = i + 1; });
+    } else {
+      const mc = g.mc, P = g.pools;
+      const rankByMc = entrants.slice().sort((a, b) => mc.win[b.num - 1] - mc.win[a.num - 1]).map((e) => e.num);
+      ['◎', '○', '▲', '△', '△'].forEach((m, i) => (marks[rankByMc[i]] = m));
+      tanRank = P.popularityRank('tan');
+      oddsOf = (num) => P.odds('tan', String(num));
+      fukuOf = (num) => P.oddsText('fuku', String(num));
+    }
     const st = (v, lo, hi) => `<span class="stat"><i style="width:${Math.max(6, Math.min(100, ((v - lo) / (hi - lo)) * 100))}%"></i></span>`;
-    const stations = g.track.zones;
-    let h = '<tr><th>枠</th><th>番</th><th>AI</th><th style="text-align:left">電車名 / 形式</th><th>最高速</th><th>加速</th><th>曲線</th><th>持久</th><th>調子</th><th>適性</th><th>停車駅</th><th>前走</th><th>単勝</th><th>複勝</th><th>人気</th></tr>';
-    for (const e of g.entrants) {
+    const oddsHead = ctx ? '' : '<th>単勝</th><th>複勝</th>';
+    let h = `<tr><th>枠</th><th>番</th><th>AI</th><th style="text-align:left">電車名 / 形式</th><th>最高速</th><th>加速</th><th>曲線</th><th>持久</th><th>調子</th><th>適性</th><th>停車駅</th><th>前走</th>${oddsHead}<th>人気</th></tr>`;
+    let cards = '';
+    for (const e of entrants) {
       const d = e.def, w = WAKU[e.waku];
-      const odds = P.odds('tan', String(e.num));
-      const rank = tanRank[String(e.num)];
+      const odds = oddsOf(e.num);
+      const rank = tanRank[e.num];
       const hist = (e.history || []).slice(-3).reverse().join('-') || '初';
+      const stops = (e.stops || []).map((z) => stations[z]?.name || '').filter(Boolean).join('<br>');
+      const condCol = e.cond > 0 ? '#5dff9b' : e.cond < 0 ? '#ff7b7b' : '#fff';
+      const oddsCells = ctx ? '' : `<td class="odds-cell ${rank === 1 ? 'fav' : ''}">${Number(odds).toFixed(1)}</td>
+        <td style="font-size:11px">${fukuOf(e.num)}</td>`;
       h += `<tr class="sel-row" data-num="${e.num}" data-waku="${e.waku}">
         <td><span class="waku" style="background:${w.color};color:${w.text}">${e.waku}</span></td>
         <td>${wakuBadge(e.num, wakuOf)}</td>
@@ -119,17 +163,39 @@ export class Paddock {
         <td>${st(d.accel, 0.9, 1.7)}<span class="stat-v">${d.accel.toFixed(2)}</span></td>
         <td>${st(d.corner, 0.8, 1.3)}<span class="stat-v">${d.corner.toFixed(2)}</span></td>
         <td>${st(d.stamina, 0.4, 1.0)}<span class="stat-v">${Math.round(d.stamina * 100)}</span></td>
-        <td style="font-size:17px;color:${e.cond > 0 ? '#5dff9b' : e.cond < 0 ? '#ff7b7b' : '#fff'}">${COND[e.cond]}</td>
+        <td style="font-size:17px;color:${condCol}">${COND[e.cond]}</td>
         <td style="font-size:15px">${AFF[e.aff]}</td>
-        <td style="font-size:11px">${e.stops.map((z) => stations[z].name).join('<br>')}</td>
+        <td style="font-size:11px">${stops}</td>
         <td>${hist}</td>
-        <td class="odds-cell ${rank === 1 ? 'fav' : ''}">${odds.toFixed(1)}</td>
-        <td style="font-size:11px">${P.oddsText('fuku', String(e.num))}</td>
-        <td>${rank}</td></tr>`;
+        ${oddsCells}
+        <td>${rank ?? ''}</td></tr>`;
+      const bar = (label, v, lo, hi, text) => `<div class="rcard-stat"><b>${label}</b>${st(v, lo, hi)}<span>${text}</span></div>`;
+      cards += `<article class="rcard" data-num="${e.num}" data-waku="${e.waku}">
+        <div class="rcard-top"><span class="waku" style="background:${w.color};color:${w.text}">${e.waku}</span>${wakuBadge(e.num, wakuOf)}<span class="nm">${d.name}</span><span class="mark">${marks[e.num] || ''}</span></div>
+        <div class="md">${d.model}</div>
+        <div class="rcard-stats">
+          ${bar('最高速', d.top, 130, 200, d.top + 'km/h')}
+          ${bar('加速', d.accel, 0.9, 1.7, d.accel.toFixed(2))}
+          ${bar('曲線', d.corner, 0.8, 1.3, d.corner.toFixed(2))}
+          ${bar('持久', d.stamina, 0.4, 1.0, Math.round(d.stamina * 100))}
+        </div>
+        <div class="rcard-meta">
+          <span><b>調子</b><span style="color:${condCol};font-size:18px">${COND[e.cond]}</span></span>
+          <span><b>適性</b>${AFF[e.aff]}</span>
+          <span><b>停車駅</b>${stops.replace(/<br>/g, '・') || '-'}</span>
+          <span><b>前走</b>${hist}</span>
+          ${ctx ? '' : `<span><b>単勝</b>${Number(odds).toFixed(1)}</span><span><b>複勝</b>${fukuOf(e.num)}</span>`}
+          <span><b>人気</b>${rank ?? ''}</span>
+        </div>
+      </article>`;
     }
     $('raceCard').innerHTML = h;
-    const tt = Math.min(...g.entrants.map((e) => e.tt));
-    $('pdMeta').innerHTML = `${g.course.name}コース ${g.distance.toLocaleString()}m（${g.laps}周）・天候 <b>${g.weather.name}</b>・線路状態 <b>${g.weather.cond}</b>・基準タイム ${Math.floor(tt / 60)}:${(tt % 60).toFixed(1).padStart(4, '0')}`;
+    $('raceCards').innerHTML = cards;
+    const tt = Math.min(...entrants.map((e) => e.tt || 0));
+    const meta = ctx
+      ? ctx.meta
+      : `${g.course.name}コース ${g.distance.toLocaleString()}m（${g.laps}周）・天候 <b>${g.weather.name}</b>・線路状態 <b>${g.weather.cond}</b>・基準タイム ${Math.floor(tt / 60)}:${(tt % 60).toFixed(1).padStart(4, '0')}`;
+    $('cardMeta').innerHTML = meta;
   }
 
   setType(t) {

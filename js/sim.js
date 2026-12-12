@@ -1,6 +1,6 @@
 // レースシミュレーション（描画非依存）
-import { LANES, TAPER, XOVER, BASE_LAT } from './track.js?v=20261203-follow';
-import { RNG, clamp, smoothstep } from './rng.js?v=20261203-follow';
+import { LANES, TAPER, XOVER, BASE_LAT } from './track.js?v=20261212-card';
+import { RNG, clamp, smoothstep } from './rng.js?v=20261212-card';
 
 export const CAR_LEN = 20;
 export const CAR_GAP = 0.9;

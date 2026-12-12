@@ -1,8 +1,8 @@
 // 電車の3Dモデル（車体断面の押し出し＋先頭形状・台車・パンタグラフ等）
-import * as THREE from '../vendor/three.module.js?v=20261203-follow';
-import { mergeGeometries, boxAt } from './geom.js?v=20261203-follow';
-import { numberTex, headmarkTex, FONT, toTex } from './textures.js?v=20261203-follow';
-import { CAR_LEN, CAR_GAP, N_CARS } from './sim.js?v=20261203-follow';
+import * as THREE from '../vendor/three.module.js?v=20261212-card';
+import { mergeGeometries, boxAt } from './geom.js?v=20261212-card';
+import { numberTex, headmarkTex, FONT, toTex } from './textures.js?v=20261212-card';
+import { CAR_LEN, CAR_GAP, N_CARS } from './sim.js?v=20261212-card';
 
 const FLOOR = 1.15;
 export const RAIL_TOP = 0.62;
@@ -221,6 +221,9 @@ export class TrainView {
     const midTex = bodyTextures(def, 'mid');
     const mk = (tex) => new THREE.MeshStandardMaterial({ map: tex.map, emissiveMap: tex.em, emissive: 0xffe6b0, emissiveIntensity: 0.25, roughness: 0.38, metalness: def.type === 'commuter' || def.type === 'metro' ? 0.55 : 0.25 });
     this.bodyMats = [mk(leadTex), mk(midTex)];
+    this.nightK = 0.25;
+    this.headMat = S.head.clone();
+    this.cabMat = new THREE.MeshStandardMaterial({ color: 0xfff1c4, emissive: 0xffe2a0, emissiveIntensity: 0.6, transparent: true, opacity: 0.85, roughness: 0.3 });
     const frontMat = new THREE.MeshStandardMaterial({ map: frontTexture(def, entrant.num, waku), roughness: 0.35, metalness: 0.3 });
     const capMat = new THREE.MeshStandardMaterial({ color: def.body, roughness: 0.5 });
     const numMat = new THREE.MeshBasicMaterial({ map: numberTex(entrant.num, waku), transparent: true });
@@ -244,7 +247,7 @@ export class TrainView {
         inner.add(new THREE.Mesh(capGeometry(tz, tsx, tsy, 1), flatFront ? frontMat : capMat));
         // 前照灯
         const isLeadCar = i === 0;
-        const lm = isLeadCar ? S.head : S.tail;
+        const lm = isLeadCar ? this.headMat : S.tail;
         const nose = NOSE[def.type];
         let lz, ly, lx;
         if (def.type === 'shinkansen') { const t = 0.72; lz = CAR_LEN / 2 - nose.len * (1 - t); ly = FLOOR + 0.55 * nose.sy(t) + 0.15; lx = 1.2 * nose.sx(t); }
@@ -261,6 +264,16 @@ export class TrainView {
         else if (def.type === 'limited') { hm.position.set(0, 2.15, CAR_LEN / 2 - 0.02); hm.rotation.x = -0.15; }
         else hm.position.set(0, 2.0, tz + 0.04);
         if (isLeadCar) inner.add(hm);
+        if (isLeadCar) {
+          const cab = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.7), this.cabMat);
+          if (def.type === 'shinkansen') { cab.position.set(0, 3.15, CAR_LEN / 2 - nose.len * 0.48); cab.rotation.x = -0.55; }
+          else if (def.type === 'limited') cab.position.set(0, 3.15, CAR_LEN / 2 - 0.01);
+          else cab.position.set(0, 3.05, tz + 0.05);
+          inner.add(cab);
+          this.leadInner = inner;
+          this.lampZ = lz;
+          this.lampY = ly;
+        }
         // 側面の車番
         for (const sx of [-1, 1]) {
           const p = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 1.15), numMat);
@@ -289,7 +302,43 @@ export class TrainView {
     this._fwd = new THREE.Vector3(); this._up = new THREE.Vector3(0, 1, 0); this._right = new THREE.Vector3();
   }
 
-  setNight(k) { for (const m of this.bodyMats) m.emissiveIntensity = k; }
+  setNight(k) {
+    this.nightK = k;
+    for (const m of this.bodyMats) m.emissiveIntensity = k;
+  }
+
+  // 前照灯：常時点灯、トンネルではさらに明るく。cone=光束、spot=実ライト（近い編成のみ）
+  setupLights(scene) {
+    if (this.spot || !this.leadInner) return;
+    this.fill = new THREE.PointLight(0xffe6b8, 0, 28, 1.6);
+    this.fill.position.set(0, 3.2, 2);
+    this.leadInner.add(this.fill);
+
+    this.spot = new THREE.SpotLight(0xfff3d0, 0, 110, 0.42, 0.45, 1.1);
+    this.spotTarget = new THREE.Object3D();
+    this.spotTarget.position.set(0, 0.4, (this.lampZ || 9) + 48);
+    this.spot.position.set(0, (this.lampY || 1.9) + 0.1, (this.lampZ || 9) + 0.3);
+    this.leadInner.add(this.spot);
+    this.leadInner.add(this.spotTarget);
+    this.spot.target = this.spotTarget;
+    this.scene = scene;
+  }
+
+  setHeadlights(tunnelK, useSpot) {
+    const k = Math.max(0, Math.min(1, tunnelK));
+    if (this.headMat) this.headMat.emissiveIntensity = 2.4 + 3.2 * k;
+    if (this.cabMat) this.cabMat.emissiveIntensity = 0.55 + 2.4 * k;
+    const win = Math.max(this.nightK || 0, 0.35) + 1.15 * k;
+    for (const m of this.bodyMats) m.emissiveIntensity = win;
+    if (this.fill) {
+      this.fill.intensity = useSpot ? (6 + 22 * k) : (1.2 + 4 * k);
+      this.fill.visible = true;
+    }
+    if (this.spot) {
+      this.spot.intensity = useSpot ? (40 + 120 * k) : 0;
+      this.spot.visible = !!useSpot;
+    }
+  }
 
   update(track, sim, tr) {
     const pitch = CAR_LEN + CAR_GAP;

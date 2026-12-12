@@ -1,23 +1,23 @@
 // 競電 KEIDEN — メイン（ゲーム進行）
-import * as THREE from '../vendor/three.module.js?v=20261203-follow';
-import { COURSES, WEATHERS, wakuOf } from './data.js?v=20261203-follow';
-import { Track } from './track.js?v=20261203-follow';
-import { RaceSim } from './sim.js?v=20261203-follow';
-import { createRace } from './setup.js?v=20261203-follow';
-import { Pools, monteCarlo, ticketPayout, BET } from './betting.js?v=20261203-follow';
-import { buildWorld } from './world.js?v=20261203-follow';
-import { TrainView } from './trainModel.js?v=20261203-follow';
-import { Director } from './camera.js?v=20261203-follow';
-import { Commentator, RaceCaller } from './commentary.js?v=20261203-follow';
-import { Sfx } from './audio.js?v=20261203-follow';
-import { RNG } from './rng.js?v=20261203-follow';
-import { loadSave, newSave, writeSave, clearSave, yen } from './storage.js?v=20261203-follow';
-import { Paddock } from './ui/paddock.js?v=20261203-follow';
-import { Hud } from './ui/hud.js?v=20261203-follow';
-import { Results } from './ui/result.js?v=20261203-follow';
-import { Top5Ui } from './ui/top5.js?v=20261203-follow';
-import { WAKU } from './data.js?v=20261203-follow';
-import { generatePeriodRaces, simulateTop5Crowd, newPeriod, isSalesRace, isCurrentPeriod, deserializeEntrants, periodIsUsable, recordWinner, settlePeriod, userPayout, netFund, payoutPer100, TOP5_TAKEOUT } from './top5.js?v=20261203-follow';
+import * as THREE from '../vendor/three.module.js?v=20261212-card';
+import { COURSES, WEATHERS, wakuOf } from './data.js?v=20261212-card';
+import { Track } from './track.js?v=20261212-card';
+import { RaceSim } from './sim.js?v=20261212-card';
+import { createRace } from './setup.js?v=20261212-card';
+import { Pools, monteCarlo, ticketPayout, BET } from './betting.js?v=20261212-card';
+import { buildWorld } from './world.js?v=20261212-card';
+import { TrainView } from './trainModel.js?v=20261212-card';
+import { Director } from './camera.js?v=20261212-card';
+import { Commentator, RaceCaller } from './commentary.js?v=20261212-card';
+import { Sfx } from './audio.js?v=20261212-card';
+import { RNG } from './rng.js?v=20261212-card';
+import { loadSave, newSave, writeSave, clearSave, yen } from './storage.js?v=20261212-card';
+import { Paddock } from './ui/paddock.js?v=20261212-card';
+import { Hud } from './ui/hud.js?v=20261212-card';
+import { Results } from './ui/result.js?v=20261212-card';
+import { Top5Ui } from './ui/top5.js?v=20261212-card';
+import { WAKU } from './data.js?v=20261212-card';
+import { generatePeriodRaces, simulateTop5Crowd, newPeriod, isSalesRace, isCurrentPeriod, deserializeEntrants, periodIsUsable, recordWinner, settlePeriod, userPayout, netFund, payoutPer100, TOP5_TAKEOUT } from './top5.js?v=20261212-card';
 
 const $ = (id) => document.getElementById(id);
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
@@ -289,6 +289,7 @@ class Game {
     this.views = this.entrants.map((e) => {
       const v = new TrainView(e, WAKU[e.waku]);
       v.setNight(this.world.theme.trainNight);
+      v.setupLights(this.scene);
       this.scene.add(v.group);
       v.update(this.track, this.sim, this.sim.trains.find((t) => t.num === e.num));
       return v;
@@ -377,6 +378,7 @@ class Game {
       this.views = this.entrants.map((e) => {
         const v = new TrainView(e, WAKU[e.waku]);
         v.setNight(this.world.theme.trainNight);
+        v.setupLights(this.scene);
         this.scene.add(v.group);
         const tr = this.sim.trains.find((x) => x.num === e.num);
         v.update(this.track, this.sim, tr);
@@ -402,6 +404,26 @@ class Game {
     const p = this.track.sample(tr.s - 10), c = this.camera.position;
     return Math.max(0, 1 - Math.hypot(p.x - c.x, p.z - c.z, c.y) / 190);
   }
+  updateHeadlights() {
+    if (!this.views || !this.sim) return;
+    const tk = this.track;
+    const cam = this.camera.position;
+    const ranked = this.views.map((v, i) => {
+      const tr = this.sim.trains[i];
+      const p = tk.pos(tr.s, this.sim.offsetAt(tr, tr.s));
+      const dist = Math.hypot(p.x - cam.x, p.z - cam.z);
+      const tun = tk.inTunnel(tr.s) || tk.inTunnel(tr.s - 8) ? 1 : 0;
+      return { v, tr, dist, tun, rank: tr.rank || 99 };
+    });
+    const near = ranked.slice().sort((a, b) => a.dist - b.dist);
+    const spots = new Set();
+    for (const x of near) {
+      if (spots.size >= 3) break;
+      if (x.dist < 220 || x.rank <= 3) spots.add(x.v);
+    }
+    for (const x of ranked) x.v.setHeadlights(x.tun, spots.has(x.v));
+  }
+
   // 先頭がゴール前（残りレース距離の約10%）に入ったら大歓声。ゴール後もしばらく続けて減衰
   updateCheer() {
     const sim = this.sim, lead = sim.order[0];
@@ -520,7 +542,10 @@ class Game {
         setTimeout(() => this.finishRace(), 1200);
       }
     }
-    if (this.views && this.sim) for (let i = 0; i < this.views.length; i++) this.views[i].update(tk, this.sim, this.sim.trains[i]);
+    if (this.views && this.sim) {
+      for (let i = 0; i < this.views.length; i++) this.views[i].update(tk, this.sim, this.sim.trains[i]);
+      this.updateHeadlights();
+    }
     let focus;
     if ((this.state === 'race' || this.state === 'countdown' || this.state === 'result') && this.director && this.sim) {
       if (this.state === 'countdown') {
@@ -531,6 +556,7 @@ class Game {
       } else {
         focus = this.director.update(dt, this.sim);
         this.world.setTunnel(this.director.inTunnel);
+        this.world.updateTunnelLights?.(this.camera.position, this.director.inTunnel);
       }
       if (this.state === 'race') {
         this.hud.update(this.sim, dt);
@@ -545,6 +571,7 @@ class Game {
       Director.prototype.orbit.call({ cam: this.camera }, this.t, new THREE.Vector3(c.x, 0, c.z));
       focus = c;
       this.world.setTunnel(0);
+      this.world.updateTunnelLights?.(null, 0);
     }
     if (focus) this.world.update(focus);
     this.renderer.render(this.scene, this.camera);
